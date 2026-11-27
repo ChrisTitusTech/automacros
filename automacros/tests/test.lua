@@ -900,6 +900,12 @@ do
     eq(Obs.read(testObs,'travel:deltawarrior')[4],'1','fresh travel XTarget count')
     eq(Obs.read(testObs,'travel:alphamonk')[5],'FALSE','fresh travel peer invisibility loss')
     Obs.drop(testObs,'travel:deltawarrior');Obs.drop(testObs,'travel:alphamonk')
+    Obs.ensure(testObs,'quest:deltawarrior','DeltaWarrior',Obs.questQuery,'DeltaWarrior',true)
+    publish('DeltaWarrior',Obs.questQuery,'autolua-quests|DeltaWarrior|501:2:2:3|'..(epoch+3000))
+    eq(Obs.read(testObs,'quest:deltawarrior')[3],'501:2:2:3','quest snapshot validates character name across zones')
+    publish('DeltaWarrior',Obs.questQuery,'autolua-quests|WrongCharacter|501:2:2:3|'..(epoch+3000))
+    eq(Obs.read(testObs,'quest:deltawarrior'),nil,'reject mismatched quest character identity')
+    Obs.drop(testObs,'quest:deltawarrior')
     mock.values['DanNet.Peers']=prior
 end
 -- A fresh tank focus is separate from its actual temporary taunt target.
@@ -2004,6 +2010,7 @@ require('automacros.tests.test_campfire')(setup,mock,eq)
 
 require('automacros.tests.test_gui')(setup,mock,eq)
 require('automacros.tests.test_travel')(setup,mock,eq)
+require('automacros.tests.test_quests')(setup,mock,eq)
 
 require('automacros.tests.test_monk')(setup,mock,eq)
 
