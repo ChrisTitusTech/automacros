@@ -1,4 +1,5 @@
 import configparser
+import os
 import re
 import tempfile
 import unittest
@@ -8,7 +9,8 @@ from configure_monk_melee import install
 
 ROOT = Path(__file__).resolve().parent
 PROFILE = ROOT / "alphamonk-mq2melee.ini"
-PLUGIN = ROOT.parents[1] / "plugins/MQ2Melee/MQ2Melee.cpp"
+PLUGIN = Path(os.environ.get("MQ2MELEE_SOURCE",
+                             ROOT.parents[1] / "plugins/MQ2Melee/MQ2Melee.cpp"))
 
 
 def rules():

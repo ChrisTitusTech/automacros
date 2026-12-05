@@ -21,9 +21,15 @@ Install LuaJIT, Python 3 and Make, then run from the repository root:
 make check
 ```
 
-The standalone monk profile check also requires the MQ2Melee source checkout
-resolved by `PLUGIN` in `test_monk_melee.py` (currently outside this repository).
-A missing checkout fails that check; it is not a runtime failure.
+The standalone monk profile check also validates options against MQ2Melee's
+C++ source. Point it at your MacroQuest checkout when running the full gate:
+
+```bash
+MQ2MELEE_SOURCE=/path/to/MacroQuest/plugins/MQ2Melee/MQ2Melee.cpp make check
+```
+
+Without that variable, it uses `../../plugins/MQ2Melee/MQ2Melee.cpp` relative
+to this repository. A missing source file fails the check.
 
 Tests mock MacroQuest and do not issue game commands. Add regression coverage
 for behavior changes. Validate live pathing and client ability activation when

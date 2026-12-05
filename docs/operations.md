@@ -370,7 +370,7 @@ There are no zone-specific names in MQ core or Lua. Health, add-count, aggro
 and explicit mez-immunity safeguards remain independent of named status.
 The settings window shows whether named checks use SpawnMaster or native fallback.
 
-The bundled [MQ2SpawnMaster.ini](MQ2SpawnMaster.ini) contains 1,673 named entries
+The bundled [MQ2SpawnMaster.ini](../MQ2SpawnMaster.ini) contains 1,673 named entries
 across 140 zones in all 18 expansion guide sites linked by
 [EQResource](https://eqresource.com/), checked December 5, 2026: The Serpent's
 Spine, House of Thule, Veil of Alaris, Rain of Fear, Call of the Forsaken, The
@@ -741,10 +741,10 @@ Run the offline Lua tests and restart the bard's AutoLua while idle.
 ## Level 130 learned ability progression
 
 The four class macros use verified spell names and required levels from
-the installed client spell database. The reference [spell inventory](spell_inventory.tsv)
+the installed client spell database. The reference [spell inventory](../spell_inventory.tsv)
 contains 4,677 class spell records through level 130, including ranks and
 trigger/mercenary records. Those records are an inventory, not an instruction
-to cast every spell. The curated [role families](automacros/ability_catalog_data.lua)
+to cast every spell. The curated [role families](../automacros/ability_catalog_data.lua)
 are cross-checked against the client and the RG Mercs Live class configs.
 Unused role families remain catalog-only; situational, pet, charm,
 area damage and indiscriminate mez spells are not automatically enabled.
