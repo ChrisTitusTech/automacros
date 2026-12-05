@@ -1001,7 +1001,8 @@ Drunken Monkey Style is refreshed on normal targets only when endurance
 is at least fifteen percentage points above the pull minimum. Ordinary
 fights, elapsed fight time and extended targets outside camp do not
 trigger major burns.
-Monk disciplines use the native `/disc` path instead of the
+Monk disciplines use the native `/disc Spell Name` path with unquoted learned
+spell names instead of the
 `/doability` combat-window visibility filter; activated skills still use
 `/doability`. Long burns get at least 2.5 seconds for confirmation and a
 12-second backoff if activation is not observed. A matching game message

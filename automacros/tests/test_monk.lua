@@ -1338,7 +1338,7 @@ return function(setup, mock, eq)
     before = #mock.commands
     tick(r)
     assert(commandsSince(before, '/nav stop'), 'cooldown change stops ongoing approach')
-    assert(not commandsSince(before, '/disc "Throw Stone"'), 'no fallback during approach')
+    assert(not commandsSince(before, '/disc Throw Stone'), 'no fallback during approach')
 
     freshPull()
     mob(103, 'a goblin scout', 350, 200, 5, true)
@@ -1348,7 +1348,7 @@ return function(setup, mock, eq)
     tick(r)
     eq(r.monk.phase, 'idle', 'wait for Distant Strike cooldown')
     assert(
-        not commandsSince(before, '/disc "Throw Stone"'),
+        not commandsSince(before, '/disc Throw Stone'),
         'never fall back to unsafe short-range pull'
     )
     value('Me.AltAbilityReady[Distant Strike]', 'TRUE')
@@ -1542,12 +1542,12 @@ return function(setup, mock, eq)
     value('Me.PctHPs', 100)
     before = #mock.commands
     tick(monk)
-    assert(commandsSince(before, '/disc "Breather"'), 'recover endurance before the pull gate')
+    assert(commandsSince(before, '/disc Breather'), 'recover endurance before the pull gate')
     readyDisc('Breather', false)
     value('Me.PctEndurance', 100)
     before = #mock.commands
     tick(monk)
-    assert(commandsSince(before, string.format('/disc %q', aura)), 'maintain missing aura')
+    assert(commandsSince(before, string.format('/disc %s', aura)), 'maintain missing aura')
     readyDisc(aura, false)
     value('Me.Aura[1].Name', aura)
     tick(monk)
@@ -1588,7 +1588,7 @@ return function(setup, mock, eq)
     monk:dispatch('pullon')
     before = #mock.commands
     tick(monk, 600)
-    assert(not commandsSince(before, '/disc "Breather"'), 'skip cap-limited disc above 29%')
+    assert(not commandsSince(before, '/disc Breather'), 'skip cap-limited disc above 29%')
     assert(commandsSince(before, '/alt act 782'), 'use learned endurance AA while recovering')
     readyAA("Swift Tails' Chant", false)
     before = #mock.commands
@@ -1682,7 +1682,7 @@ return function(setup, mock, eq)
     before = #mock.commands
     tick(monk)
     assert(
-        commandsSince(before, string.format('/disc %q', drunken)),
+        commandsSince(before, string.format('/disc %s', drunken)),
         'maintain learned combat buff discipline'
     )
     readyDisc(drunken, false)
@@ -1690,7 +1690,7 @@ return function(setup, mock, eq)
         before = #mock.commands
         tick(monk)
         assert(
-            commandsSince(before, string.format('/disc %q', name)),
+            commandsSince(before, string.format('/disc %s', name)),
             'use DPS discipline ' .. name
         )
         readyDisc(name, false)
@@ -1699,12 +1699,12 @@ return function(setup, mock, eq)
     tick(monk)
     assert(commandsSince(before, '/doability Flying Kick'), 'use flying kick')
     assert(
-        not commandsSince(before, string.format('/disc %q', fists))
-            and not commandsSince(before, string.format('/disc %q', phantom)),
+        not commandsSince(before, string.format('/disc %s', fists))
+            and not commandsSince(before, string.format('/disc %s', phantom)),
         'reserve heavy DPS for multiple mobs'
     )
     assert(
-        not commandsSince(before, string.format('/disc %q', "Doomwalker's Synergy Rk. II")),
+        not commandsSince(before, string.format('/disc %s', "Doomwalker's Synergy Rk. II")),
         'do not downgrade on cooldown'
     )
     readySkill('Flying Kick', false)
@@ -1720,18 +1720,18 @@ return function(setup, mock, eq)
     before = #mock.commands
     tick(monk)
     assert(
-        not commandsSince(before, string.format('/disc %q', shuriken)),
+        not commandsSince(before, string.format('/disc %s', shuriken)),
         'preserve endurance reserve on ordinary fights'
     )
     value('Me.PctEndurance', 100)
     before = #mock.commands
     tick(monk)
     assert(
-        not commandsSince(before, string.format('/disc %q', synergy)),
+        not commandsSince(before, string.format('/disc %s', synergy)),
         'do not repeat synergy on the same ordinary target'
     )
     assert(
-        commandsSince(before, string.format('/disc %q', shuriken)),
+        commandsSince(before, string.format('/disc %s', shuriken)),
         'cheap discipline resumes above reserve'
     )
     readyDisc(shuriken, false)
@@ -1745,7 +1745,7 @@ return function(setup, mock, eq)
     before = #mock.commands
     tick(monk, 16000)
     assert(
-        not commandsSince(before, string.format('/disc %q', heel)),
+        not commandsSince(before, string.format('/disc %s', heel)),
         'single ordinary mob never triggers burns, even in a long fight'
     )
     mob(502, 'a camp add', 115, 200, 5, true)
@@ -1757,7 +1757,7 @@ return function(setup, mock, eq)
         before = #mock.commands
         tick(monk)
         assert(
-            commandsSince(before, string.format('/disc %q', name)),
+            commandsSince(before, string.format('/disc %s', name)),
             'spend heavy endurance on multiple mobs: ' .. name
         )
         readyDisc(name, false)
@@ -1767,18 +1767,18 @@ return function(setup, mock, eq)
     before = #mock.commands
     tick(monk)
     assert(
-        commandsSince(before, string.format('/disc %q', heel)),
+        commandsSince(before, string.format('/disc %s', heel)),
         'Heel takes priority over Eye with two camp mobs'
     )
     assert(
-        not commandsSince(before, string.format('/disc %q', storm)),
+        not commandsSince(before, string.format('/disc %s', storm)),
         'Eye cannot preempt ready Heel'
     )
     readyDisc(heel, false)
     before = #mock.commands
     tick(monk)
     assert(
-        commandsSince(before, string.format('/disc %q', storm)),
+        commandsSince(before, string.format('/disc %s', storm)),
         'Eye is fallback when Heel is unavailable'
     )
     readyDisc(storm, false)
@@ -1788,7 +1788,7 @@ return function(setup, mock, eq)
     before = #mock.commands
     tick(monk)
     assert(
-        not commandsSince(before, string.format('/disc %q', speed)),
+        not commandsSince(before, string.format('/disc %s', speed)),
         'third mob outside camp does not trigger other long burns'
     )
     mob(503, 'a camp add', 118, 200, 5, true)
@@ -1798,27 +1798,27 @@ return function(setup, mock, eq)
     before = #mock.commands
     tick(monk)
     assert(
-        not commandsSince(before, string.format('/disc %q', heel)),
+        not commandsSince(before, string.format('/disc %s', heel)),
         'never overwrite an active disc'
     )
     value('Me.ActiveDisc.Name', 'NULL')
     before = #mock.commands
     tick(monk, 600)
     assert(
-        commandsSince(before, string.format('/disc %q', heel)),
+        commandsSince(before, string.format('/disc %s', heel)),
         'three mobs in camp prioritize Heel'
     )
     assert(
-        not commandsSince(before, string.format('/disc %q', storm)),
+        not commandsSince(before, string.format('/disc %s', storm)),
         'Eye stays behind Heel on full burns'
     )
     readyDisc(heel, false)
     value('Me.ActiveDisc.Name', heel)
     before = #mock.commands
     tick(monk)
-    assert(not commandsSince(before, string.format('/disc %q', speed)), 'do not overlap long burns')
+    assert(not commandsSince(before, string.format('/disc %s', speed)), 'do not overlap long burns')
     assert(
-        not commandsSince(before, string.format('/disc %q', storm)),
+        not commandsSince(before, string.format('/disc %s', storm)),
         'Eye must not overwrite active Heel'
     )
     readyDisc(storm, false)
@@ -1829,14 +1829,14 @@ return function(setup, mock, eq)
     before = #mock.commands
     tick(monk)
     assert(
-        not commandsSince(before, string.format('/disc %q', speed)),
+        not commandsSince(before, string.format('/disc %s', speed)),
         'stop triggering burns when adds are gone'
     )
     value('Spawn[id 500].Named', 'TRUE')
     before = #mock.commands
     tick(monk)
     assert(
-        commandsSince(before, string.format('/disc %q', speed)),
+        commandsSince(before, string.format('/disc %s', speed)),
         'one named target triggers burns'
     )
     readyDisc(speed, false)
@@ -1851,7 +1851,7 @@ return function(setup, mock, eq)
     before = #mock.commands
     tick(monk)
     assert(
-        commandsSince(before, string.format('/disc %q', refuse)),
+        commandsSince(before, string.format('/disc %s', refuse)),
         'emergency defensive discipline'
     )
     readyDisc(refuse, false)
@@ -1860,7 +1860,7 @@ return function(setup, mock, eq)
     before = #mock.commands
     tick(monk)
     assert(
-        commandsSince(before, string.format('/disc %q', earth)),
+        commandsSince(before, string.format('/disc %s', earth)),
         'proactive mitigation at low health'
     )
     readyDisc(earth, false)

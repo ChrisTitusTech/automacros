@@ -1381,7 +1381,9 @@ local function discoverAbilities(r, s)
                         ready = function()
                             return TLO.Me.CombatAbilityReady(name)()
                         end,
-                        line = string.format('/disc %q', name),
+                        -- Native /disc consumes the remaining text as the name.
+                        -- Quotes become part of that name and silently prevent activation.
+                        line = '/disc ' .. name,
                         spell = name,
                         cost = num(TLO.Spell(name).EnduranceCost()),
                         cast = num(TLO.Spell(name).MyCastTime.Raw()),
