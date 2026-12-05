@@ -1,0 +1,8 @@
+# Pin the formatter version in CONTRIBUTING.md when changing this style.
+column_width = 100
+indent_type = "Spaces"
+indent_width = 4
+line_endings = "Unix"
+quote_style = "AutoPreferSingle"
+collapse_simple_statement = "Never"
+syntax = "LuaJIT"

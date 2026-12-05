@@ -15,7 +15,14 @@ Preserve configuration compatibility and activation, recovery and movement guard
 
 ## Validation
 
-Install LuaJIT, Python 3 and Make, then run from the repository root:
+Install LuaJIT, Python 3, Make and StyLua 2.3.1. Install the pinned formatter
+with Cargo:
+
+```bash
+cargo install stylua --locked --version 2.3.1 --features luajit
+```
+
+Run from the repository root:
 
 ```bash
 make check
@@ -41,3 +48,15 @@ After a runtime change, gracefully reload affected characters only when idle.
 
 Keep changes small, run the checks before committing, and stage only intended
 files. Update the operations guide when behavior or user commands change.
+
+## Lua style
+
+Run `make format` after editing Lua. It expands compressed control flow and
+verifies that formatting preserves the syntax tree. `make check` includes the
+formatter check. Use descriptive local names and focused helpers; explain
+safety guards and ownership rules rather than narrating individual statements.
+Keep TLO chains local to a pass and store only scalar snapshots across waits.
+
+Generated client-data snapshots are excluded in `.styluaignore`; update them
+through their generator. The legacy macro converter is retained only in Git
+history: it does not reproduce the maintained runtime.
