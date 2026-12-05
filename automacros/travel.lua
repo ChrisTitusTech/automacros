@@ -268,8 +268,15 @@ end
 -- The bard can see other spawns' invisibility, but their XTarget lists
 -- must come from their own clients. Require fresh, same-zone observations
 -- from all living same-zone party PCs before refreshing group invisibility.
+local function invisibility(spawn, undead)
+    -- A false undead-invisibility result must not fall back to ordinary invis.
+    if undead then
+        return spawn.Invis(2)()
+    end
+    return spawn.Invis()
+end
 local function groupCloudStatus(r, t, undead)
-    local needs = not yes(undead and TLO.Me.Invis(2)() or TLO.Me.Invis())
+    local needs = not yes(invisibility(TLO.Me, undead))
     local clear = true
     local keys = {}
     for i = 1, math.min(5, num(TLO.Group.Members())) do
@@ -297,11 +304,7 @@ local function groupCloudStatus(r, t, undead)
                 clear = false
             end
             if
-                read(
-                        undead and TLO.Spawn('id ' .. id).Invis(2)()
-                            or TLO.Spawn('id ' .. id).Invis()
-                    )
-                    == 'FALSE'
+                read(invisibility(TLO.Spawn('id ' .. id), undead)) == 'FALSE'
                 or (observed and observed[5] == 'FALSE')
             then
                 needs = true

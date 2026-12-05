@@ -486,6 +486,8 @@ function M.tryRezAA(r, combat)
     then
         return false
     end
+    -- Keep scalar IDs across the target-acquisition wait, never the AA chain.
+    local aaId, spellId = num(aa.ID()), num(aa.Spell.ID())
     local range = num(aa.Spell.MyRange())
     if range <= 0 then
         range = num(aa.Spell.Range())
@@ -530,8 +532,8 @@ function M.tryRezAA(r, combat)
             .. ' range='
             .. range
     )
-    r.rezPending = { id = id, deadline = t + 8000, combat = combat, spellId = num(aa.Spell.ID()) }
-    r:call('aanow', tostring(num(aa.ID())), id)
+    r.rezPending = { id = id, deadline = t + 8000, combat = combat, spellId = spellId }
+    r:call('aanow', tostring(aaId), id)
     return true
 end
 

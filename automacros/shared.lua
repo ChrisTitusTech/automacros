@@ -730,6 +730,11 @@ function M.deathsub(r, ...)
         r:set(s, 'ReturnToCamp', '0')
     end
     ::deathsubwait::
+    -- Hovering may last indefinitely; keep stop/reload and settings responsive.
+    r:pump()
+    if not r.running then
+        return
+    end
     if
         on(TLO.Window('RespawnWnd').Open())
         and num(r:read(s, 'usefellowship')) == 1
@@ -933,6 +938,16 @@ function M.aanow(r, ...)
         r:wait(1000, function()
             return num(TLO.Target.ID()) == num(r:read(s, 'aatargetid'))
         end)
+    end
+    local requestedTarget = num(r:read(s, 'aatargetid'))
+    if
+        requestedTarget > 0
+        and (
+            num(TLO.Target.ID()) ~= requestedTarget
+            or num(TLO.Spawn('id ' .. requestedTarget).ID()) ~= requestedTarget
+        )
+    then
+        return 'CAST_NOTARGET'
     end
     r:command(s, '/squelch /alt act ' .. text(r:read(s, 'nextaa')))
     r:wait(800, function()

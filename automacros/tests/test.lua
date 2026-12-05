@@ -2449,7 +2449,17 @@ do
     mock.values['Spawn[id 501].CleanName'] = "DeltaWarrior's corpse"
     eq(Tank.tryRezAA(policy, true), false, 'never combat rez the tank')
     mock.values['Spawn[id 501].CleanName'] = "AlphaMonk's corpse"
+    -- Acquiring a different corpse takes a pulse; AA chains cannot span it.
+    mock.values['Target.ID'] = '123'
+    local savedWait = policy.wait
+    policy.wait = function(self, ms, predicate)
+        mock.time = mock.time + 1
+        mock.values['Target.ID'] = '501'
+        return savedWait(self, ms, predicate)
+    end
     eq(Tank.tryRezAA(policy, true), true, 'offer in-range AA rez without corpse drag')
+    policy.wait = savedWait
+    eq(policy.rezPending.spellId, 12786, 'rez keeps scalar spell ID across targeting wait')
     eq(aa[1], '3800', 'learned resurrection AA')
     eq(aa[2], 501, 'target monk corpse within actual 200-unit AA range')
     eq(policy.rezPending.id, 501, 'unconfirmed cast not prematurely alerted')
@@ -3619,3 +3629,5 @@ require('automacros.tests.test_bard_deadlines')(setup, mock, eq)
 require('automacros.tests.test_bard_camp_modes')(setup, mock, eq)
 
 require('automacros.tests.test_lifecycle')(setup, mock, eq)
+
+require('automacros.tests.test_runtime_guards')(setup, mock, eq)

@@ -449,6 +449,9 @@ function R:stop(reload)
     if self.funcs.onstop then
         self:call('onstop')
     end
+    if self.campStickOwned then
+        self:command({}, '/stick off')
+    end
     if self.killTLORegistered and type(mq.RemoveTopLevelObject) == 'function' then
         mq.RemoveTopLevelObject('AutoLuaKillTarget')
         self.killTLORegistered = false
