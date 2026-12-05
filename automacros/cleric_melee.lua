@@ -28,6 +28,16 @@ local function stopMovement(r)
         cmd(r,'/stick off')
     end
 end
+-- Read each learned spell once per weapon check. No chain survives this call.
+local function createsItem(spell, id)
+    if num(TLO.Me.Book(spell)())<=0 then return false end
+    local effect=TLO.Spell(spell)
+    for i=1,math.min(40,num(effect.NumEffects())) do
+        if num(effect.Attrib(i)())==32 and num(effect.Base(i)())==id then return true end
+    end
+    return false
+end
+
 -- Verify the equipped item, not just weapon damage or a name substring.
 -- Penance IDs are fixed spell outputs; other learned cleric hammer lines
 -- are recognized through native create-item effects in the learned catalog.
@@ -42,18 +52,14 @@ function M.summonedHammer(r)
     -- Resolve these few live spellbook lookups before any idle inventory scan.
     local family=name:gsub('^Summoned: ',''):gsub(' III$',''):gsub(' II$','')
     local candidates={family..' Rk. III',family..' Rk. II',family}
+    local checked={}
     for _,spell in ipairs(candidates) do
-        if num(TLO.Me.Book(spell)())>0 then
-            for i=1,math.min(40,num(TLO.Spell(spell).NumEffects())) do
-                if num(TLO.Spell(spell).Attrib(i)())==32 and num(TLO.Spell(spell).Base(i)())==id then return true end
-            end
-        end
+        checked[spell]=true
+        if createsItem(spell,id) then return true end
     end
     for spell in pairs(r.catalogKnown and r.catalogKnown.book or {}) do
-        if spell:lower():find('hammer',1,true) and num(TLO.Me.Book(spell)())>0 then
-            for i=1,math.min(40,num(TLO.Spell(spell).NumEffects())) do
-                if num(TLO.Spell(spell).Attrib(i)())==32 and num(TLO.Spell(spell).Base(i)())==id then return true end
-            end
+        if not checked[spell] and spell:lower():find('hammer',1,true) and createsItem(spell,id) then
+            return true
         end
     end
     return false

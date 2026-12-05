@@ -79,16 +79,19 @@ end
 -- The tank owns the kill target. Temporary taunt targets are never published.
 -- Prefer the lowest HP encounter NPC; keep the current focus on HP ties.
 -- Spawn ID is the final tie-break so clients make the same choice.
+local function prefer(enemy, current, currentTargetId)
+    if not current or enemy.hp < current.hp then return enemy end
+    if enemy.hp == current.hp then
+        if enemy.id == currentTargetId then return enemy end
+        if current.id ~= currentTargetId and enemy.id < current.id then return enemy end
+    end
+    return current
+end
+
 function M.lowest(enemies, currentTargetId)
     local lowest
     for _, enemy in ipairs(enemies) do
-        local lowerHealth = not lowest or enemy.hp < lowest.hp
-        local sameHealth = lowest and enemy.hp == lowest.hp
-        local keepCurrent = sameHealth and enemy.id == currentTargetId
-        local stableTie = sameHealth and lowest.id ~= currentTargetId and enemy.id < lowest.id
-        if lowerHealth or keepCurrent or stableTie then
-            lowest = enemy
-        end
+        lowest = prefer(enemy, lowest, currentTargetId)
     end
     return lowest
 end
@@ -128,7 +131,7 @@ function M.encounterTargets()
     end
     return list,seen
 end
-function M.choose(enemies,currentTargetId,r)
+local function choose(enemies,currentTargetId,r,eligible)
     local deferred=r and M.deferred(r)
     if deferred then
         local owner=M.authority(r)
@@ -137,21 +140,29 @@ function M.choose(enemies,currentTargetId,r)
             for _,e in ipairs(enemies) do if e.id==focus then return e end end
             return nil
         end
-        local _,eligible=M.encounterTargets()
-        local others,remaining={},{}
-        for _,e in ipairs(enemies) do
-            if eligible[e.id] then
-                remaining[#remaining+1]=e
-                if e.id~=deferred then others[#others+1]=e end
+        if not eligible then eligible=select(2,M.encounterTargets()) end
+        local other,last
+        for _,enemy in ipairs(enemies) do
+            if eligible[enemy.id] then
+                if enemy.id==deferred then
+                    last=prefer(enemy,last,currentTargetId)
+                else
+                    other=prefer(enemy,other,currentTargetId)
+                end
             end
         end
-        return M.lowest(#others>0 and others or remaining,currentTargetId)
+        return other or last
     end
     return M.lowest(enemies,currentTargetId)
 end
+function M.choose(enemies,currentTargetId,r)
+    return choose(enemies,currentTargetId,r)
+end
 function M.localChoice(r)
-    local list=M.encounterTargets()
-    local chosen=M.choose(list,r.killTarget or 0,r)
+    -- The scan already produced membership; reuse it during this decision.
+    -- Only scalar IDs/HP values are retained, never live TLO chains.
+    local list,eligible=M.encounterTargets()
+    local chosen=choose(list,r.killTarget or 0,r,eligible)
     return chosen and chosen.id or 0
 end
 function M.refresh(r)

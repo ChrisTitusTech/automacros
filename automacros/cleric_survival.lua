@@ -5,6 +5,11 @@ local TLO,num,on,read=tlo.TLO,tlo.number,tlo.on,tlo.str
 local Cast=require('automacros.cast')
 local Buffs=require('automacros.buffs')
 local M={}
+local supportAbilities={
+    {38,'sustained-group-recovery'},
+    {1470,'sustained-healing-defense'},
+    {255,'sustained-healing-ward'},
+}
 
 local function available()
     return num(TLO.Me.ID())>0 and num(TLO.Me.PctHPs())>0 and
@@ -47,10 +52,12 @@ function M.meleePressure()
     local me=num(TLO.Me.ID())
     for i=1,math.min(40,math.max(num(TLO.Me.XTargetSlots()),num(TLO.Me.XTarget()))) do
         local id=num(TLO.Me.XTarget(i).ID())
-        if id>0 and read(TLO.Spawn('id '..id).Type())=='NPC' and
-           num(TLO.Spawn('id '..id).TargetOfTarget.ID())==me then
-            local distance=tonumber(TLO.Spawn('id '..id).Distance())
-            if distance and distance<=30 then return true end
+        if id>0 then
+            local enemy=TLO.Spawn('id '..id)
+            if read(enemy.Type())=='NPC' and num(enemy.TargetOfTarget.ID())==me then
+                local distance=tonumber(enemy.Distance())
+                if distance and distance<=30 then return true end
+            end
         end
     end
     return false
@@ -95,8 +102,7 @@ function M.support(r)
     end
     if hp<=70 and M.meleePressure() and M.activate(r,392,'self-melee-procs') then return true end
     if hp<=70 or hurt>=2 then
-        for _,aa in ipairs({{38,'sustained-group-recovery'},{1470,'sustained-healing-defense'},
-                            {255,'sustained-healing-ward'}}) do
+        for _,aa in ipairs(supportAbilities) do
             if M.activate(r,aa[1],aa[2]) then return true end
         end
     end

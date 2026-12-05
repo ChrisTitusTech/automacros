@@ -83,6 +83,14 @@ return function(setup,mock,eq)
     assert(stopped and switched,'immediate attack stop and owner retarget')
     local owner=clients.DeltaWarrior
     use('DeltaWarrior')
+    local scan,scans=Coord.encounterTargets,0
+    Coord.encounterTargets=function()
+        scans=scans+1
+        return scan()
+    end
+    eq(Coord.localChoice(owner),903,'owner keeps authoritative lowest eligible add')
+    eq(scans,1,'one encounter scan per local kill decision')
+    Coord.encounterTargets=scan
     eq(Coord.choose({list[1],list[2]},901,owner).id,902,'remaining add goes first')
     values.DeltaWarrior['Me.XTarget[4].ID']='0';values.DeltaWarrior['Me.XTarget[9].ID']='0'
     Coord.refresh(owner);eq(owner.killTarget,901,'last remaining deferred mob becomes kill target')
