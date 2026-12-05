@@ -366,13 +366,31 @@ There are no zone-specific names in MQ core or Lua. Health, add-count, aggro
 and explicit mez-immunity safeguards remain independent of named status.
 The settings window shows whether named checks use SpawnMaster or native fallback.
 
-The starter [MQ2SpawnMaster.ini](MQ2SpawnMaster.ini) contains the ten ToV Kael
-rares from [EQResource](https://tov.eqresource.com/namekaeldrakkel.php) under
-`[kaeltwo]`. Build setup copies it to `config/MQ2SpawnMaster.ini` only when that
-file does not exist; existing watch lists are preserved. Use zone short names
-to distinguish old Kael, RoF Kael and ToV Kael. Add mission, raid or other
-dangerous NPCs to the same editable list as needed. `#Name` means an exact,
-case-sensitive displayed-name match.
+The bundled [MQ2SpawnMaster.ini](MQ2SpawnMaster.ini) contains 1,673 named entries
+across 140 zones in all 18 expansion guide sites linked by
+[EQResource](https://eqresource.com/), checked December 5, 2026: The Serpent's
+Spine, House of Thule, Veil of Alaris, Rain of Fear, Call of the Forsaken, The
+Darkened Sea, The Broken Mirror, Empires of Kunark, Ring of Scale, The Burning
+Lands, Torment of Velious, Claws of Veeshan, Terror of Luclin, Night of Shadows,
+Laurion's Song, The Outer Brood, Shattering of Ro, and Favors of Fortune. Each
+zone includes its source URL. Expansions without an EQResource guide site are
+not invented or inferred. These are the public named-overview lists; add
+mission, raid or other dangerous NPCs to the editable list as needed.
+`#Name` means an exact, case-sensitive displayed-name match. Zone short names
+distinguish old Kael, RoF Kael and ToV Kael.
+
+Merge missing names into an existing installation without replacing settings,
+sounds, comments or custom names:
+
+```sh
+python3 update_spawnmaster.py --target /path/to/MacroQuest/config/MQ2SpawnMaster.ini --dry-run
+python3 update_spawnmaster.py --target /path/to/MacroQuest/config/MQ2SpawnMaster.ini
+```
+
+The importer saves a timestamped backup before changing an existing file.
+Repeated runs add no duplicates and leave unchanged files untouched. A new
+file receives the bundled defaults. Later catalog updates use the same import
+command; existing user entries are never removed.
 
 After installing the plugin, load it when safely idle:
 
