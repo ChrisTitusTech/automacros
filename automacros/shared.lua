@@ -1,5 +1,5 @@
 local Bus = require('automacros.transport')
--- Generated from auto_subs.inc; original class selections retained.
+-- Maintained shared routines, originally ported from auto_subs.inc.
 -- Native Lua functions, branches and loops with a shared MQ TLO adapter.
 local tlo = require('automacros.tlo')
 local TLO, num, on, str, text, eqi, findi =

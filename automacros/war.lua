@@ -1,8 +1,7 @@
--- Generated from auto_WAR.mac; original class selections retained.
+-- Maintained warrior routines, originally ported from auto_WAR.mac.
 -- Native Lua functions, branches and loops with a shared MQ TLO adapter.
 local tlo = require('automacros.tlo')
-local TLO, num, on, str, text, eqi, findi =
-    tlo.TLO, tlo.num, tlo.on, tlo.str, tlo.text, tlo.eqi, tlo.findi
+local TLO, num, on, str, text = tlo.TLO, tlo.num, tlo.on, tlo.str, tlo.text
 local War = require('automacros.warrior')
 local Coord = require('automacros.coordination')
 local Catalog = require('automacros.ability_catalog')
@@ -23,44 +22,7 @@ M.events[#M.events + 1] = { 'discreject', 'You are too #*#' }
 M.events[#M.events + 1] = { 'discreject', 'Your discipline #*#' }
 M.events[#M.events + 1] = { 'discreject', 'Your ability #*#' }
 
-function M.main(r, ...)
-    local s = r:frame({}, ...)
-    r:command(s, '/doevents flush')
-    r:call('autoversioncheck', '9')
-    r:call('varsetup')
-    r:call('classvarsetup')
-    r:call('aliassetup')
-    r:call('setupspells')
-    if on(TLO.Cursor.ID()) then
-        r:command(s, '/autoinventory')
-    end
-    ::mainloop::
-    if on(TLO.Me.Zoning()) then
-        r:call('zoning')
-    end
-    if num(r:read(s, 'changetoini')) == 1 then
-        r:call('inichanges')
-    end
-    if on(TLO.Cursor.ID()) then
-        r:call('bagmodrods')
-    end
-    r:command(s, '/doevents')
-    r:call('classmainloop')
-    if on(TLO.Me.Hovering()) then
-        r:call('deathsub')
-    end
-    if on(TLO.Spawn(text(r:read(s, 'followtoonname'))).ID()) and not on(TLO.MoveTo.Moving()) then
-        r:call('followtoon')
-    end
-    if not on(TLO.Me.XTarget(1).ID()) then
-        r:call('autocampcheck')
-    end
-    r:pace()
-    goto mainloop
-    do
-        return nil
-    end
-end
+M.main = require('automacros.lifecycle').main
 
 function M.classmainloop(r, ...)
     if Catalog.refresh(r, 'war') then

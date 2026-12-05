@@ -3617,3 +3617,5 @@ require('automacros.tests.test_bard_safety')(setup, mock, eq)
 require('automacros.tests.test_bard_deadlines')(setup, mock, eq)
 
 require('automacros.tests.test_bard_camp_modes')(setup, mock, eq)
+
+require('automacros.tests.test_lifecycle')(setup, mock, eq)

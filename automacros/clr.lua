@@ -1,9 +1,8 @@
--- Generated from auto_CLR.mac; original class selections retained.
+-- Maintained cleric routines, originally ported from auto_CLR.mac.
 -- Native Lua functions, branches and loops with a shared MQ TLO adapter.
 local tlo = require('automacros.tlo')
 local Named = require('automacros.named')
-local TLO, num, on, str, text, eqi, findi =
-    tlo.TLO, tlo.num, tlo.on, tlo.str, tlo.text, tlo.eqi, tlo.findi
+local TLO, num, on, str, text, eqi = tlo.TLO, tlo.num, tlo.on, tlo.str, tlo.text, tlo.eqi
 local Tank = require('automacros.tank')
 local Catalog = require('automacros.ability_catalog')
 local Buffs = require('automacros.buffs')
@@ -22,45 +21,7 @@ M.chat[#M.chat + 1] = 'raid'
 M.events[#M.events + 1] = { 'gomana', 'You have been granted a gift of#*#' }
 M.events[#M.events + 1] = { 'gomoff', 'Your gift of#*#mana fades.' }
 M.events[#M.events + 1] = { 'buff', 'Your #1# spell has worn off of #*#.' }
-function M.main(r, ...)
-    local s = r:frame({}, ...)
-    r:command(s, '/doevents flush')
-    r:call('autoversioncheck', '9')
-    r:call('varsetup')
-    r:call('classvarsetup')
-    r:call('aliassetup')
-    r:call('classaliassetup')
-    r:call('setupspells')
-    if on(TLO.Cursor.ID()) then
-        r:command(s, '/autoinventory')
-    end
-    ::mainloop::
-    if on(TLO.Me.Zoning()) then
-        r:call('zoning')
-    end
-    if num(r:read(s, 'changetoini')) == 1 then
-        r:call('inichanges')
-    end
-    if on(TLO.Cursor.ID()) then
-        r:call('bagmodrods')
-    end
-    r:command(s, '/doevents')
-    r:call('classmainloop')
-    if on(TLO.Me.Hovering()) then
-        r:call('deathsub')
-    end
-    if on(TLO.Spawn(text(r:read(s, 'followtoonname'))).ID()) and not on(TLO.MoveTo.Moving()) then
-        r:call('followtoon')
-    end
-    if not on(TLO.Me.XTarget(1).ID()) then
-        r:call('autocampcheck')
-    end
-    r:pace()
-    goto mainloop
-    do
-        return nil
-    end
-end
+M.main = require('automacros.lifecycle').main
 
 function M.classmainloop(r, ...)
     Melee.guard(r)

@@ -13,6 +13,20 @@ patches or the legacy converter; prior implementations belong in Git history.
 Keep shared behavior in focused helpers and class policy in class modules.
 Preserve configuration compatibility and activation, recovery and movement guards.
 
+## Runtime map
+
+- `init.lua` selects the class and owns final error reporting.
+- `runtime.lua` owns settings, dispatch, event pumping and command execution.
+- `lifecycle.lua` owns the shared bard/cleric/warrior startup and pulse order;
+  `mnk.lua` owns the separate pulling lifecycle.
+- `brd.lua`, `clr.lua` and `war.lua` connect class routines to the runtime.
+  `bard.lua`, `tank.lua` and `warrior.lua` hold their combat decisions.
+- `coordination.lua`, `transport.lua` and `observer.lua` coordinate group targets
+  and exchange validated Actors snapshots.
+- `camp.lua`, `travel.lua`, `quests.lua` and `gui.lua` own their respective controls.
+- `tlo.lua`, `cast.lua`, `buffs.lua` and `ability_catalog.lua` provide shared data,
+  activation, stacking and learned-ability helpers.
+
 ## Validation
 
 Install LuaJIT, Python 3, Make and StyLua 2.3.1. Install the pinned formatter
