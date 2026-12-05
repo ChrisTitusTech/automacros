@@ -73,6 +73,7 @@ local settings = {
     { 'UseFellowship', 'int', 0 },
     { 'InstantRelease', 'int', 0 },
     { 'AutoPull', 'int', 0 },
+    { 'PullLOSOnly', 'int', 0 },
     { 'PullRadius', 'int', 350 },
     { 'PullZRadius', 'int', 90 },
     { 'PullMinHP', 'int', 80 },
@@ -748,6 +749,9 @@ local function candidateReason(r, s, id)
     end
     if yes(e.Dead()) then
         return 'dead'
+    end
+    if cfg(r, 'PullLOSOnly') == 1 and not yes(e.LineOfSight()) then
+        return 'blocked line of sight'
     end
     if num(e.Master.ID()) > 0 then
         return 'pet'

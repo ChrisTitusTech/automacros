@@ -140,6 +140,7 @@ return function(setup, mock, eq)
     eq(r:get({}, 'AutoPull'), 0, 'auto pull opt-in')
     eq(r:get({}, 'ReturnToCamp'), 0, 'fresh camp required')
     eq(r:get({}, 'PullRadius'), 350, 'camp radius default')
+    eq(r:get({}, 'PullLOSOnly'), 0, 'LOS-only pulls default off for existing camps')
     eq(r:get({}, 'PullZRadius'), 90, 'vertical radius default')
     eq(r:get({}, 'PullMaxPath'), nil, 'path maximum is no longer configurable')
     eq(r:get({}, 'PullName'), nil, 'NPC inclusion filter removed')
@@ -197,6 +198,16 @@ return function(setup, mock, eq)
     r.gui:queue('PullRadius', 250)
     r:pump()
     eq(mock.ini['General/PullRadius'], '250', 'pull distance saved')
+    r.gui:queue('PullLOSOnly', true)
+    r:pump()
+    eq(r:get({}, 'PullLOSOnly'), 1, 'LOS-only toggle applied')
+    eq(mock.ini['General/PullLOSOnly'], '1', 'LOS-only toggle saved')
+    local campEnabled = r:get({}, 'ReturnToCamp')
+    r:call('classvarsetup')
+    eq(r:get({}, 'PullLOSOnly'), 1, 'LOS-only toggle loaded from INI')
+    r:set({}, 'ReturnToCamp', campEnabled)
+    r.gui:queue('PullLOSOnly', false)
+    r:pump()
     assert(
         r.gui.fields.AutoPull
             and r.gui.fields.PullMinHealerMana
@@ -1176,6 +1187,39 @@ return function(setup, mock, eq)
     tick(r)
     eq(r.monk.pullId, 104, 'choose visible NPC instead of blocked shorter route')
     assert(commandsSince(before, '/alt act 12345'), 'hit visible alternative')
+
+    -- LOS-only pulls filter selection and recheck an outbound target each pulse.
+    freshPull()
+    r:set({}, 'PullLOSOnly', 1)
+    mob(103, 'a hidden closer target', 450, 200, 5, false)
+    mob(104, 'a visible farther target', 475, 200, 5, true)
+    scannable = { 103, 104 }
+    value('Navigation.PathExists[id 104]', 'TRUE')
+    value('Navigation.PathLength[id 104]', 425)
+    tick(r, 2000)
+    eq(r.monk.pullId, 104, 'LOS-only skips nearer hidden NPC beyond tag range')
+    value('Spawn[id 104].LineOfSight', 'FALSE')
+    before = #mock.commands
+    tick(r)
+    eq(r.monk.phase, 'returning', 'LOS loss aborts an outbound LOS-only pull')
+    assert(not commandsSince(before, '/alt act 12345'), 'never tag after LOS loss')
+
+    freshPull()
+    mob(103, 'a hidden target', 450, 200, 5, false)
+    before = #mock.commands
+    tick(r, 2000)
+    eq(r.monk.pullId, nil, 'no pull when every candidate is hidden')
+    assert(
+        not commandsSince(before, '/nav id 103 distance=270 lineofsight=on'),
+        'LOS-only does not navigate toward hidden candidates'
+    )
+    mock.values['Spawn[id 103].LineOfSight'] = nil
+    tick(r, 2000)
+    eq(r.monk.pullId, nil, 'unknown LOS is not visible')
+    value('Spawn[id 103].LineOfSight', 'TRUE')
+    tick(r, 2000)
+    eq(r.monk.pullId, 103, 'candidate becomes eligible when LOS opens')
+    r:set({}, 'PullLOSOnly', 0)
 
     -- Both NPCs are beyond 300. The closer mob wins even when the
     -- farther mob is visible, independent of scan order.

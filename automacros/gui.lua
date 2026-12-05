@@ -24,6 +24,7 @@ local classes = {
     war = {},
     mnk = {
         { 'AutoPull', 'Auto pull', 'toggle' },
+        { 'PullLOSOnly', 'Only pull mobs in line of sight', 'toggle' },
         { 'MonkUseAbilities', 'Monk combat and recovery abilities', 'toggle' },
         { 'MonkAutoFD', 'Emergency feign death', 'toggle' },
         { 'MonkEmergencyFDHP', 'Emergency feign HP (%)', 'number', 20, 70 },

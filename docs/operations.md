@@ -834,6 +834,13 @@ existing five-minute server respawn timer is not altered.
 
 ## Monk AutoLua
 
+**Only pull mobs in line of sight** (`PullLOSOnly`, default off) filters new
+pull candidates using the monk's current line of sight. Enabled, hidden or
+unknown-LOS mobs are skipped, and losing LOS during an approach cancels that
+pull. The checkbox saves per character and does not change camp combat or
+assisting. Disabled, the monk retains its bounded approach to blocked targets.
+
+
 The new native Lua class module is selected automatically on a monk by
 `/lua run automacros`. It does not require a legacy `auto_MNK.mac`.
 
