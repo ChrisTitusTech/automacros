@@ -523,12 +523,16 @@ WAR	126	71002	Hiatus V Rk. III
 WAR	126	71018	Bazu Roar X
 WAR	126	71019	Bazu Roar X Rk. II
 WAR	126	71020	Bazu Roar X Rk. III
+WAR	126	74004	Diametric Shield
 WAR	127	71009	Cyclone Blades XIV
 WAR	127	71010	Cyclone Blades XIV Rk. II
 WAR	127	71011	Cyclone Blades XIV Rk. III
 WAR	127	71030	Unquestioned Attention
 WAR	127	71031	Unquestioned Attention Rk. II
 WAR	127	71032	Unquestioned Attention Rk. III
+WAR	127	74017	Enigmatic Expanse
+WAR	127	74018	Enigmatic Expanse Rk. II
+WAR	127	74019	Enigmatic Expanse Rk. III
 WAR	128	71003	Final Stand Discipline VI
 WAR	128	71004	Final Stand Discipline VI Rk. II
 WAR	128	71005	Final Stand Discipline VI Rk. III
@@ -538,6 +542,9 @@ WAR	128	71014	Provoke XIX Rk. III
 WAR	128	71039	Harassing Shout VII
 WAR	128	71040	Harassing Shout VII Rk. II
 WAR	128	71041	Harassing Shout VII Rk. III
+WAR	128	74026	Enigmatic Precision
+WAR	128	74027	Enigmatic Precision Rk. II
+WAR	128	74028	Enigmatic Precision Rk. III
 WAR	129	71021	Opportunistic Strike IX
 WAR	129	71022	Opportunistic Strike IX Rk. II
 WAR	129	71023	Opportunistic Strike IX Rk. III
@@ -550,6 +557,9 @@ WAR	130	71026	Field Armorer X Rk. III
 WAR	130	71027	Bracing Defense X
 WAR	130	71028	Bracing Defense X Rk. II
 WAR	130	71029	Bracing Defense X Rk. III
+WAR	130	74000	Shield Topple IX
+WAR	130	74001	Shield Topple IX Rk. II
+WAR	130	74002	Shield Topple IX Rk. III
 CLR	1	11	Holy Armor
 CLR	1	14	Strike
 CLR	1	200	Minor Healing
@@ -2683,6 +2693,7 @@ CLR	126	71208	Unity of Sharosh
 CLR	126	71228	Inspired Heal IX Azia
 CLR	126	71229	Inspired Heal IX Beza
 CLR	126	71230	Inspired Heal IX Caza
+CLR	126	74053	Diametric Blessing
 CLR	127	71060	Aegolism XV
 CLR	127	71061	Eminent Elixir
 CLR	127	71062	Eminent Elixir Rk. II
@@ -2734,6 +2745,9 @@ CLR	128	71195	Vow of Vitriol XI Rk. III
 CLR	128	71216	Syllable of Wellbeing
 CLR	128	71217	Syllable of Wellbeing Rk. II
 CLR	128	71218	Syllable of Wellbeing Rk. III
+CLR	128	74047	Anticipated Interposition VII
+CLR	128	74048	Anticipated Interposition VII Rk. II
+CLR	128	74049	Anticipated Interposition VII Rk. III
 CLR	129	71091	Mark of the Righteous XIV
 CLR	129	71092	Mark of the Righteous XIV Rk. II
 CLR	129	71093	Mark of the Righteous XIV Rk. III
@@ -2760,6 +2774,9 @@ CLR	129	71164	Expunge the Undead Rk. III
 CLR	129	71219	Eminent Acquittal
 CLR	129	71220	Eminent Acquittal Rk. II
 CLR	129	71221	Eminent Acquittal Rk. III
+CLR	129	74066	Divine Response VI
+CLR	129	74067	Divine Response VI Rk. II
+CLR	129	74068	Divine Response VI Rk. III
 CLR	130	71094	Tectonic Quake XVI
 CLR	130	71095	Tectonic Quake XVI Rk. II
 CLR	130	71096	Tectonic Quake XVI Rk. III
@@ -2798,6 +2815,9 @@ CLR	130	71189	Issuance of Eminence Rk. III
 CLR	130	71231	Mercenary's Hand of Aegolism XV
 CLR	130	71232	Mercenary's Hand of Aegolism XV Rk. II
 CLR	130	71233	Mercenary's Hand of Aegolism XV Rk. III
+CLR	130	74038	Erud's Retort X
+CLR	130	74039	Erud's Retort X Rk. II
+CLR	130	74040	Erud's Retort X Rk. III
 MNK	1	5225	Throw Stone
 MNK	5	25060	Elbow Strike
 MNK	10	4721	Focused Will Discipline
@@ -3302,24 +3322,34 @@ MNK	126	71857	Lifewalker's Synergy Rk. III
 MNK	126	71862	Phantom Wind XVIII
 MNK	126	71863	Phantom Wind XVIII Rk. II
 MNK	126	71864	Phantom Wind XVIII Rk. III
+MNK	126	74242	Diametric Form
 MNK	127	71868	Eagle's Symmetry
 MNK	127	71869	Eagle's Symmetry Rk. II
 MNK	127	71870	Eagle's Symmetry Rk. III
 MNK	127	71874	Swift Reflexes VII
 MNK	127	71875	Swift Reflexes VII Rk. II
 MNK	127	71876	Swift Reflexes VII Rk. III
+MNK	127	74264	Lifewalker's Pact
+MNK	127	74265	Lifewalker's Pact Rk. II
+MNK	127	74266	Lifewalker's Pact Rk. III
 MNK	128	71851	Echo of Misdirection XII
 MNK	128	71852	Echo of Misdirection XII Rk. II
 MNK	128	71853	Echo of Misdirection XII Rk. III
 MNK	128	71880	Sting of the Spider
 MNK	128	71881	Sting of the Spider Rk. II
 MNK	128	71882	Sting of the Spider Rk. III
+MNK	128	74255	Curse of Eighteen Desires
+MNK	128	74256	Curse of Eighteen Desires Rk. II
+MNK	128	74257	Curse of Eighteen Desires Rk. III
 MNK	129	71883	Technique of the Shattering Fist
 MNK	129	71884	Technique of the Shattering Fist Rk. II
 MNK	129	71885	Technique of the Shattering Fist Rk. III
 MNK	129	71889	Counterforce Discipline V
 MNK	129	71890	Counterforce Discipline V Rk. II
 MNK	129	71891	Counterforce Discipline V Rk. III
+MNK	129	74282	Lifewalker's Precision Strike
+MNK	129	74283	Lifewalker's Precision Strike Rk. II
+MNK	129	74284	Lifewalker's Precision Strike Rk. III
 MNK	130	71859	Wheel of Fists XII
 MNK	130	71860	Wheel of Fists XII Rk. II
 MNK	130	71861	Wheel of Fists XII Rk. III
@@ -4597,6 +4627,13 @@ BRD	126	71946	Pulse of Quellious Rk. III
 BRD	126	71971	Rumbling Barrier XI
 BRD	126	71972	Rumbling Barrier XI Rk. II
 BRD	126	71973	Rumbling Barrier XI Rk. III
+BRD	126	74291	Requiem for the Lost III
+BRD	126	74292	Requiem for the Lost III Rk. II
+BRD	126	74293	Requiem for the Lost III Rk. III
+BRD	126	74300	Diametric Psalm
+BRD	126	74322	Troubadour's Demeanor
+BRD	126	74323	Troubadour's Demeanor Rk. II
+BRD	126	74324	Troubadour's Demeanor Rk. III
 BRD	127	71901	Fatesong of the Polar Vortex
 BRD	127	71902	Fatesong of the Polar Vortex Rk. II
 BRD	127	71903	Fatesong of the Polar Vortex Rk. III
@@ -4615,6 +4652,9 @@ BRD	127	71982	Cutting Insult X Rk. III
 BRD	127	71998	Echo of Quellious
 BRD	127	71999	Echo of Quellious Rk. II
 BRD	127	72000	Echo of Quellious Rk. III
+BRD	127	74288	Dirge of the Dryads IX
+BRD	127	74289	Dirge of the Dryads IX Rk. II
+BRD	127	74290	Dirge of the Dryads IX Rk. III
 BRD	128	71907	Chorus of Quellious
 BRD	128	71908	Chorus of Quellious Rk. II
 BRD	128	71909	Chorus of Quellious Rk. III
@@ -4634,6 +4674,9 @@ BRD	128	72010	Onkrin's Reckless Renewal
 BRD	128	72013	Psalm of Veeshan VII
 BRD	128	72014	Psalm of Veeshan VII Rk. II
 BRD	128	72015	Psalm of Veeshan VII Rk. III
+BRD	128	74297	Cutting Disdain X
+BRD	128	74298	Cutting Disdain X Rk. II
+BRD	128	74299	Cutting Disdain X Rk. III
 BRD	129	71911	Voice of Keftlik
 BRD	129	71912	Voice of Keftlik Rk. II
 BRD	129	71913	Voice of Keftlik Rk. III
@@ -4655,6 +4698,12 @@ BRD	129	71952	Arcane Aria XII Rk. III
 BRD	129	72019	Tallongast's Assonant Binding
 BRD	129	72020	Tallongast's Assonant Binding Rk. II
 BRD	129	72021	Tallongast's Assonant Binding Rk. III
+BRD	129	74294	Requiem for the Lost Effect III Azia
+BRD	129	74295	Requiem for the Lost Effect III Beza
+BRD	129	74296	Requiem for the Lost Effect III Caza
+BRD	129	74313	Amalithea's Demand
+BRD	129	74314	Amalithea's Demand Rk. II
+BRD	129	74315	Amalithea's Demand Rk. III
 BRD	130	71941	Severyn's Chant of Flame
 BRD	130	71942	Severyn's Chant of Flame Rk. II
 BRD	130	71943	Severyn's Chant of Flame Rk. III
@@ -4676,3 +4725,6 @@ BRD	130	72006	Echo of Kenburk Rk. III
 BRD	130	72016	Severyn's Burning Call
 BRD	130	72017	Severyn's Burning Call Rk. II
 BRD	130	72018	Severyn's Burning Call Rk. III
+BRD	130	74316	Pact of Sticks and Stones
+BRD	130	74317	Pact of Sticks and Stones Rk. II
+BRD	130	74318	Pact of Sticks and Stones Rk. III
