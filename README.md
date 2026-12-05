@@ -47,20 +47,18 @@ No client restart or MacroQuest rebuild is needed.
 
 ## Single tracked, live source tree
 
-`automacros/` is the complete source and test package. The Linux build's
-`build/linux-x64/bin/release/lua/automacros` is a symbolic link to this
+`automacros/` is the complete source and test package. An installed MacroQuest release's `lua/automacros` is a symbolic link to this
 package; the live spellbook audit is linked the same way. Editing either
 path edits the same files. There is no separate overlay to copy or patch.
-The Linux build and default launcher create the links automatically.
+AutoMacros is maintained independently of OpenVanilla. Install links explicitly.
 To recreate missing links directly, run from the repository root:
 
 ```bash
-tools/linux/link-autolua.sh
-cd extras/automacros-gui
+./link-autolua.sh /path/to/MacroQuest/lua
 luajit automacros/tests/test.lua
 ```
 
-Pass an alternate Lua directory to `link-autolua.sh` for a custom build.
+Pass the target Lua directory to `link-autolua.sh` for a custom build.
 If an old standalone installation is present, reconcile its changes and
 move it out of the Lua directory before linking; the helper never silently
 overwrites an unrelated file or directory. The previous overlay application
@@ -761,7 +759,7 @@ To verify the generated inventory and curated entries against the local
 client files, run from the repository root:
 
 ```bash
-python extras/automacros-gui/generate_inventory.py /path/to/spells_us.txt /path/to/dbstr_us.txt --check
+python generate_inventory.py /path/to/spells_us.txt /path/to/dbstr_us.txt --check
 ```
 
 Omit `--check` to regenerate the reference inventory and AA candidate
@@ -1073,11 +1071,11 @@ To refresh the profile from a newer learned ability inventory, run from
 the repository root:
 
 ```bash
-python extras/automacros-gui/configure_monk_melee.py \
+python configure_monk_melee.py \
   build/linux-x64/bin/release/Logs/automacros/auto_LUA_AlphaMonk.log \
-  --profile extras/automacros-gui/alphamonk-mq2melee.ini \
+  --profile alphamonk-mq2melee.ini \
   --install build/linux-x64/bin/release/config/erollisi_AlphaMonk.ini
-python extras/automacros-gui/test_monk_melee.py
+python test_monk_melee.py
 ```
 
 Installation backs up the character's original INI and changes only its

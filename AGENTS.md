@@ -6,7 +6,7 @@
 - `autolua_spell_audit.lua` is also linked into the live Lua directory.
 - Do not copy or replay historical overlay patches into the live package.
   Use Git history for prior versions; check live and tracked paths resolve to
-  the same files. `tools/linux/link-autolua.sh` recreates the links if needed.
+  the same files. `./link-autolua.sh` recreates the links if needed.
 - Run `luajit automacros/tests/test.lua` from this directory before committing
   Lua changes. Treat AutoLua change requests as live updates: existing
   running instances load changes only after a graceful reload. Reload the

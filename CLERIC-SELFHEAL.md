@@ -94,7 +94,7 @@ in `include/mq/base/Base.h`; the alias remains below that size.
 
 ## Validation and remaining runtime check
 
-Run `python3 extras/automacros-gui/tests/test_selfheal_alias.py` from the
+Run `python3 tests/test_selfheal_alias.py` from the
 repository root. The test evaluates the actual alias expression with mocked
 MQ values: cooldown/ownership fallbacks, every candidate reachable, cast-time
 filtering, healthy/dead/non-cleric suppression, current-cast preservation,
