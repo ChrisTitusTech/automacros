@@ -1107,6 +1107,36 @@ return function(setup, mock, eq)
         value('Navigation.PathExists[id 103]', 'TRUE')
         value('Navigation.PathLength[id 103]', 350)
     end
+    -- A carried cotton clicky must land levitation before the first tag.
+    freshPull()
+    mob(103, 'a goblin scout', 400, 200, 5, true)
+    value('FindItem[=Ball of Fluffy Cotton].ID', 1234)
+    value('FindItem[=Ball of Fluffy Cotton].CastTime.Raw', 5000)
+    value('Me.ItemReady[Ball of Fluffy Cotton]', 'TRUE')
+    value('Spell[Nimbus of the Cloudwalker].Stacks', 'TRUE')
+    before = #mock.commands
+    tick(r, 2000)
+    assert(
+        commandsSince(before, '/useitem "Ball of Fluffy Cotton"'),
+        'apply levitation before pull'
+    )
+    eq(r.monk.phase, 'idle', 'stay at camp while clicky is pending')
+    assert(not commandsSince(before, '/alt act 12345'), 'no tag before levitation')
+    value('Me.Casting.ID', 21638)
+    before = #mock.commands
+    tick(r, 1000)
+    eq(r.monk.phase, 'idle', 'remain idle throughout cotton cast')
+    assert(not commandsSince(before, '/alt act 12345'), 'do not interrupt cotton for a pull')
+    value('Me.Casting.ID', 0)
+    value('Me.SPA[57]', 1)
+    tick(r)
+    eq(r.monk.phase, 'outbound', 'begin pull once levitation effect is confirmed')
+    value('Me.SPA[57]', 0)
+    mock.values['FindItem[=Ball of Fluffy Cotton].ID'] = nil
+    mock.values['FindItem[=Ball of Fluffy Cotton].CastTime.Raw'] = nil
+    mock.values['Me.ItemReady[Ball of Fluffy Cotton]'] = nil
+    mock.values['Spell[Nimbus of the Cloudwalker].Stacks'] = nil
+
     freshPull()
     mob(103, 'a goblin scout', 400, 200, 5, true)
     before = #mock.commands

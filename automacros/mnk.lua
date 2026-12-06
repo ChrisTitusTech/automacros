@@ -334,6 +334,8 @@ local function reset(r, s, message)
     s.abilityPending = nil
     s.campPickupUntil = nil
     s.campPickupFor = nil
+    s.pullLevitation = nil
+    s.nextLevitationAttempt = nil
     if message then
         status(r, s, message)
     end
@@ -2730,6 +2732,64 @@ function M.onstop(r)
     end
 end
 
+-- Optional carried levitation clicky: require the resulting effect before
+-- leaving camp, rather than treating an item cooldown as proof it landed.
+function M.pullLevitationReady(r, s, t)
+    local item, effect = 'Ball of Fluffy Cotton', 'Nimbus of the Cloudwalker'
+    if
+        yes(TLO.Me.Levitating())
+        or num(TLO.Me.SPA(57)()) > 0
+        or num(TLO.Me.Buff('=' .. effect).ID()) > 0
+    then
+        if s.pullLevitation then
+            r:log('Monk pull levitation confirmed: ' .. effect)
+        end
+        s.pullLevitation = nil
+        s.nextLevitationAttempt = nil
+        return true
+    end
+    if s.pullLevitation then
+        if t < s.pullLevitation.deadline then
+            status(r, s, 'Waiting for cotton levitation buff to land')
+            return false
+        end
+        s.pullLevitation = nil
+        s.nextLevitationAttempt = t + 10000
+        r:log('Monk cotton levitation not observed; retrying in 10 seconds')
+    end
+    if num(TLO.FindItem('=' .. item).ID()) <= 0 or not yes(TLO.Spell(effect).Stacks()) then
+        return true
+    end
+    if t < (s.nextLevitationAttempt or 0) then
+        status(r, s, 'Waiting to retry cotton levitation before pulling')
+        return false
+    end
+    if not yes(TLO.Me.ItemReady(item)()) then
+        status(r, s, 'Waiting for Ball of Fluffy Cotton to be ready')
+        return false
+    end
+    if
+        num(TLO.Me.Casting.ID()) > 0
+        or yes(TLO.Me.Moving())
+        or stunned()
+        or yes(TLO.Navigation.Active())
+        or yes(TLO.MoveTo.Moving())
+        or yes(TLO.Stick.Active())
+        or yes(TLO.Me.Combat())
+    then
+        return false
+    end
+    if not yes(TLO.Me.Standing()) then
+        command(r, '/stand')
+        return false
+    end
+    local cast = num(TLO.FindItem('=' .. item).CastTime.Raw())
+    s.pullLevitation = { deadline = t + math.max(1000, cast) + 2000 }
+    command(r, '/useitem "' .. item .. '"')
+    status(r, s, 'Applying cotton levitation before pulling')
+    return false
+end
+
 -- Requests use the authenticated group Actors mailbox. Missing delivery or
 -- an unavailable/out-of-range bard must not block the monk forever.
 function M.pullSpeedReady(r, s, t)
@@ -3463,6 +3523,12 @@ function M.classmainloop(r)
         abilityTick(r, s, 'recovery', hostile)
         return
     end
+    if cfg(r, 'AutoPull') ~= 1 then
+        s.pullLevitation = nil
+    end
+    if s.pullLevitation and not M.pullLevitationReady(r, s, t) then
+        return
+    end
     if not busyMovement and num(TLO.Me.Casting.ID()) == 0 then
         if
             not s.abilityPending
@@ -3549,6 +3615,9 @@ function M.classmainloop(r)
         return
     end
     if not M.pullSpeedReady(r, s, t) then
+        return
+    end
+    if not M.pullLevitationReady(r, s, t) then
         return
     end
     s.phase = 'outbound'

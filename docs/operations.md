@@ -908,6 +908,16 @@ and never exceeds the client-reported AA range. The monk targets the mob
 while approaching and, because Distant Strike is instant, tags on the move
 as soon as it is in range with clear LOS.
 
+If **Ball of Fluffy Cotton** is carried, the monk applies **Nimbus of the
+Cloudwalker** before leaving camp to pull, provided it has no active levitation
+effect and the spell can stack. Existing levitation from any source suppresses
+the click. The item is optional: a missing item or conflicting buff does not
+block pulling. When the item is present and the buff can stack, the monk waits
+for readiness and confirms the actual levitation effect before pulling; an
+item cooldown alone does not confirm success. Failed casts are logged and
+retried after ten seconds. The click never interrupts combat or movement.
+Gracefully reload the monk when safely idle after updating.
+
 Pull selection and approach follow the rgmercs model. Candidates are ordered
 by MQ2Nav path length, not straight-line distance, so a mob that is close
 through a wall no longer beats one that is a short walk away; a mob that can
