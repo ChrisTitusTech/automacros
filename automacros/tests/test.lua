@@ -3634,6 +3634,7 @@ require('automacros.tests.test_healing_lock')(setup, mock, eq)
 require('automacros.tests.test_buffs')(setup, mock, eq)
 require('automacros.tests.test_divine')(setup, mock, eq)
 require('automacros.tests.test_cleric_recovery')(setup, mock, eq)
+require('automacros.tests.test_cast_confirmation')(setup, mock, eq)
 require('automacros.tests.test_cleric_survival')(setup, mock, eq)
 
 require('automacros.tests.test_monk')(setup, mock, eq)

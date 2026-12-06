@@ -66,11 +66,19 @@ local function performCast(r, spell, command, ready)
         return 'CAST_DISTRACTED'
     end
     mq.doevents()
+    -- Pausing movement and draining events can take time after the caller's
+    -- ready check. A gem already recovering cannot confirm this request.
+    if not ready() then
+        return 'CAST_NOTREADY'
+    end
+    local castTime = tonumber(TLO.Spell(spell).MyCastTime.Raw())
+        or tonumber(TLO.Spell(spell).CastTime.Raw())
     c.spell = spell
     c.outcome = nil
     r:command({}, command)
-    -- The cast has started once the client is casting, or, for an instant
-    -- spell, once its gem is no longer ready.
+    -- Global recovery can black out gems before the casting ID/window is
+    -- visible. Only a known instant spell may use readiness as activation
+    -- evidence; timed spells must wait for the actual cast to start.
     local started = false
     local deadline = mq.gettime() + 1500
     while mq.gettime() < deadline do
@@ -79,7 +87,7 @@ local function performCast(r, spell, command, ready)
         if c.outcome then
             break
         end
-        if M.busy() or not ready() then
+        if M.busy() or (castTime == 0 and not ready()) then
             started = true
             break
         end
@@ -90,7 +98,7 @@ local function performCast(r, spell, command, ready)
         c.spell = nil
         return outcome
     end
-    local waitResult = r:waitCast(num(TLO.Spell(spell).MyCastTime.Raw()) + 5000)
+    local waitResult = r:waitCast((castTime or 0) + 5000)
     -- Fizzle, interrupt and take-hold messages arrive as the cast ends.
     mq.delay(50)
     mq.doevents()

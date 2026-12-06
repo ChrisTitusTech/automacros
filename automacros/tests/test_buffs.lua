@@ -101,8 +101,9 @@ return function(setup, mock, eq)
     local heal = 'Direct Heal'
     mock.values['Me.Gem[' .. heal .. ']'] = '2'
     mock.values['Me.SpellReady[' .. heal .. ']'] = 'TRUE'
+    mock.values['Spell[' .. heal .. '].MyCastTime.Raw'] = '0'
     mock.values['Spell[' .. heal .. '].Stacks'] = 'FALSE'
-    -- Model the client: the gem stops being ready once /cast is accepted.
+    -- Model an instant heal: the gem stops being ready when accepted.
     local mq = require('mq')
     local send = mq.cmd
     mq.cmd = function(line)
