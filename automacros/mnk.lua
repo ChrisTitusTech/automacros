@@ -990,12 +990,122 @@ local function crowdedTarget(id)
         TLO.SpawnCount(string.format('npc loc %.3f %.3f %.3f radius 45 zradius 25', p.x, p.y, z))()
     ) >= 3
 end
+-- Only attempt a split from an already reachable ranged position. Never
+-- walk into a pack while waiting for its escape AA to become available.
+function M.canSplitPull(r, s, id)
+    if
+        cfg(r, 'MonkUseAbilities') ~= 1
+        or cfg(r, 'MonkAutoFD') ~= 1
+        or s.feign
+        or s.abilityPending
+        or now() < (s.nextFeign or 0)
+        or now() < ((s.splitRetry or {})[id] or 0)
+        or now() < ((s.fdRetry or {})['Imitate Death'] or 0)
+        or num(TLO.Me.Casting.ID()) > 0
+        or yes(TLO.Me.Combat())
+        or feigning()
+        or yes(TLO.Me.Invis())
+        or stunned()
+    then
+        return false
+    end
+    local name = tostring(read(spawn(id).CleanName())):lower()
+    if (s.pullImmune or {})[name] then
+        return false
+    end
+    for _, aa in ipairs({ 'Moving Mountains', 'Imitate Death' }) do
+        if
+            num(TLO.Me.AltAbility(aa).ID()) <= 0
+            or not yes(TLO.Me.AltAbilityReady(aa)())
+            or num(TLO.Me.AltAbility(aa).Spell.MyCastTime.Raw()) > 0
+        then
+            return false
+        end
+    end
+    local range = num(TLO.Me.AltAbility('Moving Mountains').Spell.MyRange())
+    if range <= 0 then
+        range = num(TLO.Me.AltAbility('Moving Mountains').Spell.Range())
+    end
+    local dist = tonumber(spawn(id).Distance3D())
+    return range > 0
+        and dist
+        and dist >= 60
+        and dist <= range
+        and yes(spawn(id).LineOfSight())
+        and num(spawn(id).Mezzed.SpellID()) == 0
+end
+function M.beginSplitPull(r, s)
+    local id = s.pullId
+    if not M.canSplitPull(r, s, id) then
+        return false
+    end
+    stopNav(r, s)
+    if yes(TLO.Navigation.Active()) or yes(TLO.Me.Moving()) or yes(TLO.MoveTo.Moving()) then
+        status(r, s, 'Stopping before Moving Mountains split')
+        return true
+    end
+    if not yes(TLO.Me.Standing()) then
+        command(r, '/stand')
+        return true
+    end
+    if num(TLO.Target.ID()) ~= id then
+        command(r, '/squelch /target id ' .. id)
+        return true
+    end
+    local origin = position(spawn(id))
+    if not origin then
+        return false
+    end
+    stopCombat(r, s)
+    local moving = num(TLO.Me.AltAbility('Moving Mountains').ID())
+    local fade = num(TLO.Me.AltAbility('Imitate Death').ID())
+    s.splitRetry = s.splitRetry or {}
+    s.splitRetry[id] = now() + 60000
+    s.fdRetry = s.fdRetry or {}
+    -- Both AAs are instant. Queue the escape directly after the yank,
+    -- without waiting for XTarget or activation/cooldown acknowledgement.
+    command(r, '/alt act ' .. moving)
+    command(r, '/alt act ' .. fade)
+    s.feign = {
+        mode = 'pull',
+        stage = 'requested',
+        name = 'Imitate Death',
+        deadline = now() + math.max(1000, 3 * num(TLO.EverQuest.Ping())),
+        wasInvis = false,
+        clearInvis = true,
+        split = { id = id, origin = origin, deadline = now() + 10000 },
+    }
+    s.action = nil
+    s.engageDeadline = nil
+    status(r, s, 'Split pull: Moving Mountains then Imitate Death')
+    r:log('Monk split request target=' .. id .. ' Moving Mountains -> Imitate Death')
+    return true
+end
+function M.splitSeparated(split)
+    local id = split.id
+    local p = position(spawn(id))
+    local dist = tonumber(spawn(id).Distance3D())
+    if
+        not npc(id)
+        or not p
+        or not dist
+        or distance(p, split.origin) < 50
+        or dist > 60
+        or not yes(spawn(id).LineOfSight())
+    then
+        return false
+    end
+    local z = p.z == 0 and 0.001 or p.z
+    return num(
+        TLO.SpawnCount(string.format('npc loc %.3f %.3f %.3f radius 45 zradius 25', p.x, p.y, z))()
+    ) == 1
+end
 local function selectTarget(r, s, method)
     local ids, radius = scanIds(r, s)
     local t = now()
     local rejected = {}
     local samples = {}
-    local best, bestPath, bestPriority, bestDistance
+    local best, bestPath, bestPriority, bestDistance, bestSplit
     s.lostPulls = s.lostPulls or {}
     for id, entry in pairs(s.lostPulls) do
         if t >= entry.expires then
@@ -1019,7 +1129,7 @@ local function selectTarget(r, s, method)
                 end
             end
         end
-        if not reason and crowdedTarget(id) then
+        if not reason and crowdedTarget(id) and not M.canSplitPull(r, s, id) then
             reason = 'crowded target'
         end
         local dist = tonumber(spawn(id).Distance3D())
@@ -1042,15 +1152,25 @@ local function selectTarget(r, s, method)
         if not reason then
             -- The shortest walk wins; a mob taggable from here breaks ties.
             local priority = pullPriority(r, id, method)
+            local split = crowdedTarget(id)
             if
                 not best
-                or path < bestPath
+                or (bestSplit and not split)
                 or (
-                    path == bestPath
-                    and (priority > bestPriority or (priority == bestPriority and id < best))
+                    bestSplit == split
+                    and (
+                        path < bestPath
+                        or (
+                            path == bestPath
+                            and (
+                                priority > bestPriority or (priority == bestPriority and id < best)
+                            )
+                        )
+                    )
                 )
             then
-                best, bestPath, bestPriority, bestDistance = id, path, priority, dist
+                best, bestPath, bestPriority, bestDistance, bestSplit =
+                    id, path, priority, dist, split
             end
         else
             rejected[reason] = (rejected[reason] or 0) + 1
@@ -1960,6 +2080,17 @@ local function finishFeign(r, s, p)
     s.nextFeign = now() + 1500
     s.nextPull = now() + 1500
     s.pausedAt = nil
+    if p.split and p.split.ready then
+        s.phase = 'outbound'
+        s.deadline = math.min(s.tripDeadline or math.huge, now() + 10000)
+        s.nextRescan = s.deadline
+        s.nextCrowdCheck = 0
+        s.action = nil
+        s.engageDeadline = nil
+        status(r, s, 'Split isolated; tagging the separated target')
+        r:log('Monk split confirmed target=' .. p.split.id .. '; resume Distant Strike tag')
+        return
+    end
     if p.mode == 'pull' then
         if p.abortAdds then
             s.abortPullUntil = math.max(s.abortPullUntil or 0, now() + 30000)
@@ -1995,6 +2126,10 @@ local function handleFeign(r, s, hostile, hate, assist)
         quarantinePack(s, hostile)
     end
     local function failedEscape(reason)
+        if p.split then
+            p.split = nil
+            p.abortAdds = true
+        end
         p.stage = 'escapeStand'
         p.nextStand = 0
         s.fdRetry = s.fdRetry or {}
@@ -2061,6 +2196,31 @@ local function handleFeign(r, s, hostile, hate, assist)
             if s.abilityPending and s.abilityPending.ability.name == 'Mend' then
                 return true
             end
+            local splitWaiting = false
+            if p.split then
+                local immune = (s.pullImmune or {})[tostring(read(spawn(p.split.id).CleanName())):lower()]
+                if
+                    t >= p.split.deadline
+                    or immune
+                    or not npc(p.split.id)
+                    or hp < cfg(r, 'PullMinHP')
+                    or cfg(r, 'AutoPull') ~= 1
+                    or cfg(r, 'ReturnToCamp') ~= 1
+                then
+                    r:log('Monk split aborted target=' .. p.split.id .. '; no safe isolated retag')
+                    p.split = nil
+                    p.abortAdds = true
+                else
+                    splitWaiting = #hostile > 0
+                        or num(TLO.Me.XTarget()) > 0
+                        or hate.max > 0
+                        or not M.splitSeparated(p.split)
+                    p.split.ready = not splitWaiting
+                    if splitWaiting then
+                        status(r, s, 'Split pull: waiting for hate reset and target separation')
+                    end
+                end
+            end
             local healthy = hp >= math.max(60, cfg(r, 'MonkEmergencyFDHP') + 10)
             -- A puller with a complete hate reset can return to the healer
             -- even if Mend is unavailable or did not restore enough HP.
@@ -2085,6 +2245,7 @@ local function handleFeign(r, s, hostile, hate, assist)
             end
             if
                 t - p.downAt < 1000
+                or splitWaiting
                 or hate.top
                 or hate.max >= 80
                 or (not healthy and not safeReturn)
@@ -3485,7 +3646,11 @@ function M.classmainloop(r)
         if t >= (s.nextCrowdCheck or 0) then
             s.nextCrowdCheck = t + 1000
             if crowdedTarget(s.pullId) then
-                rejectCrowded(r, s)
+                if not M.beginSplitPull(r, s) then
+                    rejectCrowded(r, s)
+                else
+                    s.nextCrowdCheck = 0
+                end
                 return
             end
         end

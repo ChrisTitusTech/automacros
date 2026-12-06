@@ -550,7 +550,8 @@ through to the next ready defense. Cleric instant heals and safe Divine
 Arbitration are eligible earlier on hard fights, including guarded
 preemption of long casts. Bard crowd control and critical group-support
 AAs receive priority as packs approach camp. The monk rejects crowded
-close-range pull approaches, attempts an emergency feign for three or more
+close-range pull approaches unless a controlled Moving Mountains split is
+available, and attempts an emergency feign for three or more
 accidental adds away from camp, and will not resume camp combat while its
 group tank is dead. Endurance recovery sits below the configured threshold
 even when no camp is set, and incidental aura maintenance cannot delay rest.
@@ -1032,9 +1033,30 @@ health (default 50%, configurable) triggers an emergency feign on an
 uncontrolled pull or when solo; a stalled return under attack can
 trigger one earlier at 65% HP. Before tagging, check for three or more
 NPCs within 45 units of the intended target, even at Distant Strike
-range. Temporarily skip a crowded cluster instead of tagging it. After
-an emergency abort, return to the saved camp when safe. Stalled
-navigation is replanned when the monk is not rooted or stunned.
+range. Ordinary ranged tags still skip a crowded cluster. If both
+**Moving Mountains** and **Imitate Death** are learned, ready and instant,
+the monk can instead attempt a controlled split from a visible position
+already within Moving Mountains range and at least 60 units from the target.
+It prefers an isolated ordinary pull whenever one is available. It does not
+walk into a distant pack to set up this split, and both **Monk combat and
+recovery abilities** and **Emergency feign death** must be enabled.
+
+For a split, the monk stops, confirms the selected target, then requests
+Moving Mountains immediately followed by Imitate Death in the same pulse.
+It confirms the actual feign pose and stays down until XTarget and hate clear.
+Before standing, it also requires the same NPC to have moved at least 50 units
+from its original position, to remain within 60 units with LOS, and to be the
+only NPC within 45 horizontal / 25 vertical units of its new position. It
+stands, removes only the invisibility owned by its Imitate Death, and uses
+Distant Strike on that separated NPC. Normal immediate XTarget retreat then
+applies. The original trip's movement budget and safety checks remain active.
+
+Each target has a 60-second split retry cooldown. Missing separation after
+ten seconds, known pull immunity, low health, or disabled pulling cancels the
+retag and uses normal safe feign recovery. Damage while feigned invokes the
+existing emergency escape logic. An unconfirmed Imitate Death never counts as
+a successful split. After an emergency abort, return to the saved camp when
+safe. Stalled navigation is replanned when the monk is not rooted or stunned.
 
 At camp, the monk scans all occupied extended-target slots for living
 NPCs. It follows the eligible tank/group assist focus; without one, it
