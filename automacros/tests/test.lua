@@ -3637,6 +3637,9 @@ require('automacros.tests.test_cleric_recovery')(setup, mock, eq)
 require('automacros.tests.test_cast_confirmation')(setup, mock, eq)
 require('automacros.tests.test_cleric_survival')(setup, mock, eq)
 
+require('automacros.tests.test_cast_recipient')(setup, mock, eq)
+require('automacros.tests.test_cleric_cures')(setup, mock, eq)
+
 require('automacros.tests.test_monk')(setup, mock, eq)
 
 require('automacros.tests.test_catalog')(setup, mock, eq)

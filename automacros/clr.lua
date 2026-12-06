@@ -10,6 +10,8 @@ local Cast = require('automacros.cast')
 local Survival = require('automacros.cleric_survival')
 local Melee = require('automacros.cleric_melee')
 local mq = require('mq')
+local Performance = require('automacros.performance')
+local Cures = require('automacros.cleric_cures')
 local M = {}
 M.events = {}
 M.binds = {}
@@ -32,26 +34,26 @@ function M.classmainloop(r, ...)
     local s = r:frame({}, ...)
     r:call('tankchangecheck')
     r:call('configheal')
-    if Survival.critical(r) then
+    if Performance.measure(r, 'survivalCritical', Survival.critical) then
         if r.counts.castRequests > casts then
             Melee.afterHeal(r)
         end
         return
     end
-    if Tank.priorityHeal(r, s) then
+    if Performance.measure(r, 'tankPriority', Tank.priorityHeal, s) then
         Melee.report(r, 'priority-tank-heal')
         if r.counts.castRequests > casts then
             Melee.afterHeal(r)
         end
         return
     end
-    if Tank.priorityPullerHeal(r, s) then
+    if Performance.measure(r, 'pullerPriority', Tank.priorityPullerHeal, s) then
         if r.counts.castRequests > casts then
             Melee.afterHeal(r)
         end
         return
     end
-    if Tank.healingLock(r) then
+    if Performance.measure(r, 'healingLock', Tank.healingLock) then
         Melee.stop(r)
         Tank.lockedHeal(r)
         if r.counts.castRequests > casts then
@@ -59,10 +61,10 @@ function M.classmainloop(r, ...)
         end
         return
     end
-    if Survival.support(r) then
+    if Performance.measure(r, 'survivalSupport', Survival.support) then
         return
     end
-    if Catalog.refresh(r, 'clr') then
+    if Performance.measure(r, 'catalog', Catalog.refresh, 'clr') then
         return
     end
     r:call('extraheal')
@@ -121,7 +123,7 @@ function M.classmainloop(r, ...)
         r:call('buffgroup')
     end
     if r.counts.castRequests == casts then
-        Melee.tick(r)
+        Performance.measure(r, 'melee', Melee.tick)
     else
         Melee.report(r, 'healing-or-support-cast')
         Melee.afterHeal(r) -- reacquire after the heal; never move or request a second cast
@@ -1421,34 +1423,8 @@ function M.healgroup(r, ...)
         and num(TLO.Spawn('id ' .. text(r:read(s, 'petworsthurtid'))).PctHPs()) >= 1
     then
         r:call('healqueue', text(r:read(s, 'petworsthurtid')))
-    elseif
-        (on(TLO.Me.Poisoned.ID()) or on(TLO.Me.Diseased.ID()))
-        and num(r:read(s, 'nocures')) ~= 1
-        and (on(TLO.Me.AltAbilityReady(153)()) or on(TLO.Me.AltAbilityReady(41)()) or on(
-            TLO.Me.AltAbilityReady(1062)()
-        ))
-        and num(r:read(s, 'curetimer')) == 0
-        and not on(TLO.Me.Casting.ID())
-    then
-        r:call('groupcure', str(TLO.Me.ID()))
-    elseif
-        on(TLO.Target.Type.Equal('PC')())
-        and num(TLO.Target.BuffsPopulated()) == 1
-        and num(r:read(s, 'nocures')) ~= 1
-        and (on(TLO.Target.Poisoned.ID()) or on(TLO.Target.Diseased.ID()))
-        and (on(TLO.Me.AltAbilityReady(153)()) or on(TLO.Me.AltAbilityReady(41)()) or on(
-            TLO.Me.AltAbilityReady(1062)()
-        ))
-        and num(r:read(s, 'curetimer')) == 0
-        and not on(TLO.Me.Casting.ID())
-    then
-        r:call('groupcure', str(TLO.Target.ID()))
-    elseif
-        on(TLO.Target.Buff('Gift of Living Death').ID())
-        and num(r:read(s, 'curetimer')) == 0
-        and not on(TLO.Me.Casting.ID())
-    then
-        r:call('singlecure', str(TLO.Target.ID()))
+    elseif Performance.measure(r, 'cures', Cures.tick) then
+        return
     elseif
         num(r:read(s, 'usepromheals')) == 1
         and num(r:read(s, 'promisedtimer')) == 0
@@ -2120,46 +2096,12 @@ function M.event_chat(r, ...)
     -- ----------------------------------------------------------------------------
 end
 
-function M.singlecure(r, ...)
-    local s = r:frame({ { 'cureid', 'int' } }, ...)
-    r:set(s, 'CureTimer', '10s')
-    if
-        on(TLO.Me.SpellReady(text(r:read(s, 'bigheal1')))())
-        and num(TLO.Me.CurrentMana()) > num(TLO.Spell(text(r:read(s, 'bigheal1'))).Mana())
-    then
-        r:call('spellqueue', text(r:read(s, 'bigheal1')), text(r:read(s, 'cureid')))
-    elseif
-        on(TLO.Me.SpellReady(text(r:read(s, 'bigheal2')))())
-        and num(TLO.Me.CurrentMana()) > num(TLO.Spell(text(r:read(s, 'bigheal2'))).Mana())
-    then
-        r:call('spellqueue', text(r:read(s, 'bigheal2')), text(r:read(s, 'cureid')))
-    elseif on(TLO.Me.AltAbilityReady(41)()) and not on(TLO.Me.Casting.ID()) then
-        r:call('aanow', '41', text(r:read(s, 'cureid')))
-    end
-    do
-        return nil
-    end
-    -- ----------------------------------------------------------------------------
-    -- SUB: GroupCure
-    -- ----------------------------------------------------------------------------
+function M.singlecure(r, id)
+    return Cures.request(r, id)
 end
 
-function M.groupcure(r, ...)
-    local s = r:frame({ { 'cureid', 'int' } }, ...)
-    r:set(s, 'CureTimer', '10s')
-    if on(TLO.Me.AltAbilityReady(153)()) then
-        r:call('aanow', '153', text(r:read(s, 'cureid')))
-    elseif on(TLO.Me.AltAbilityReady(1062)()) then
-        r:call('aanow', '1062', text(r:read(s, 'cureid')))
-    elseif on(TLO.Me.AltAbilityReady(41)()) and not on(TLO.Me.Casting.ID()) then
-        r:call('aanow', '41', text(r:read(s, 'cureid')))
-    end
-    do
-        return nil
-    end
-    -- ----------------------------------------------------------------------------
-    -- SUB: DivineUsage
-    -- ----------------------------------------------------------------------------
+function M.groupcure(r, id)
+    return Cures.request(r, id)
 end
 
 function M.divineusage(r, ...)

@@ -2,6 +2,28 @@
 -- from quiet decisions; these measurements do not claim script CPU usage.
 local mq = require('mq')
 local M = {}
+local routines = {
+    tankchangecheck = true,
+    configheal = true,
+    extraheal = true,
+    healxt = true,
+    healgroup = true,
+    rezcheck = true,
+    medtime = true,
+    buffcheck = true,
+    buffgroup = true,
+    autocastmemorized = true,
+    singlecure = true,
+    groupcure = true,
+    tankPriority = true,
+    pullerPriority = true,
+    healingLock = true,
+    survivalCritical = true,
+    survivalSupport = true,
+    catalog = true,
+    melee = true,
+    cures = true,
+}
 local function metric()
     return { count = 0, total = 0, max = 0 }
 end
@@ -13,6 +35,7 @@ function M.begin(r)
     if not r.performance then
         r.performance = {
             since = now,
+            routines = {},
             quiet = metric(),
             action = metric(),
             gap = metric(),
@@ -62,6 +85,24 @@ local function describe(name, m)
         m.max
     )
 end
+function M.startRoutine(r, name)
+    if r.performance and routines[name] then
+        return mq.gettime()
+    end
+end
+function M.endRoutine(r, name, started)
+    if started and r.performance then
+        local all = r.performance.routines
+        all[name] = all[name] or metric()
+        add(all[name], mq.gettime() - started)
+    end
+end
+function M.measure(r, name, fn, ...)
+    local started = M.startRoutine(r, name)
+    local first, second = fn(r, ...)
+    M.endRoutine(r, name, started)
+    return first, second
+end
 function M.finish(r, started, casts)
     local p, now = r.performance, mq.gettime()
     add(r.counts.castRequests == casts and p.quiet or p.action, now - started)
@@ -82,6 +123,17 @@ function M.finish(r, started, casts)
                 .. ' scan_misses='
                 .. p.misses
         )
+        local names, summaries = {}, {}
+        for name in pairs(p.routines) do
+            names[#names + 1] = name
+        end
+        table.sort(names)
+        for _, name in ipairs(names) do
+            summaries[#summaries + 1] = describe(name, p.routines[name])
+        end
+        if #summaries > 0 then
+            r:log('CLR routines ' .. table.concat(summaries, ' '))
+        end
         r.performance = nil
     end
 end

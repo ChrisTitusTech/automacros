@@ -59,6 +59,53 @@ function M.stop(r)
     r:command({}, '/stopcast')
 end
 
+-- Watch only spells whose effect depends on the selected recipient. Self,
+-- group and untargeted area spells must not inherit an incidental target.
+local recipientTypes = {
+    Single = true,
+    ['No Pets'] = true,
+    Pet = true,
+    Pet2 = true,
+    Corpse = true,
+    ["Single Friendly (or Target's Target"] = true,
+}
+local function recipient(spell, id)
+    local kind = tlo.str(TLO.Spell(spell).TargetType())
+    if id <= 0 or id == num(TLO.Me.ID()) or not recipientTypes[kind] then
+        return
+    end
+    local range = num(TLO.Spell(spell).MyRange())
+    if range <= 0 then
+        range = num(TLO.Spell(spell).Range())
+    end
+    return { id = id, spell = spell, range = range, corpse = kind == 'Corpse' }
+end
+function M.recipientFailure(r)
+    local c = r.castRecipient
+    if not c or mq.gettime() < (c.nextCheck or 0) then
+        return
+    end
+    c.nextCheck = mq.gettime() + 100
+    local spawn = TLO.Spawn('id ' .. c.id)
+    local kind = tlo.str(spawn.Type())
+    if
+        num(spawn.ID()) ~= c.id
+        or (c.corpse and kind ~= 'Corpse')
+        or (
+            not c.corpse
+            and (kind == 'Corpse' or tlo.yes(spawn.Dead()) or tlo.yes(spawn.Hovering()))
+        )
+    then
+        return 'CAST_NOTARGET'
+    end
+    local distance = tonumber(spawn.Distance3D())
+    -- Unknown range/distance is not evidence for cancellation. A small margin
+    -- avoids stop/start churn at the edge of the focused spell range.
+    if c.range > 0 and distance and distance > c.range * 1.1 then
+        return 'CAST_OUTOFRANGE'
+    end
+end
+
 -- Spell gems and protective AAs share completion and client-error handling.
 local function performCast(r, spell, command, ready, targetId, cooldown)
     local c = state(r)
@@ -76,6 +123,11 @@ local function performCast(r, spell, command, ready, targetId, cooldown)
     end
     local castTime = tonumber(TLO.Spell(spell).MyCastTime.Raw())
         or tonumber(TLO.Spell(spell).CastTime.Raw())
+    r.castRecipient = recipient(spell, targetId)
+    local invalid = M.recipientFailure(r)
+    if invalid then
+        return invalid
+    end
     local cooldownBefore = cooldown()
     c.spell = spell
     c.outcome = nil
@@ -110,8 +162,8 @@ local function performCast(r, spell, command, ready, targetId, cooldown)
     mq.doevents()
     local outcome = c.outcome
     c.spell = nil
-    if waitResult == 'CAST_INTERRUPTED' then
-        return 'CAST_INTERRUPTED'
+    if waitResult then
+        return waitResult
     end
     if M.busy() then
         return 'CAST_UNKNOWN'
@@ -133,11 +185,22 @@ local function perform(r, spell, command, ready, cooldown)
             return not tlo.yes(TLO.Me.Moving())
         end)
     end
+    local previousCast = r.activeCast
+    if not previousCast then
+        r.activeCast = { spell = spell, targetId = targetId }
+    end
     local ok, result = pcall(performCast, r, spell, command, ready, targetId, cooldown)
+    r.castRecipient = nil
+    if not previousCast then
+        r.activeCast = nil
+    end
     if paused and tlo.yes(TLO.AdvPath.Following()) and tlo.yes(TLO.AdvPath.Paused()) then
         r:command({}, '/afollow unpause')
     end
     if not ok then
+        if r.casting then
+            r.casting.spell = nil
+        end
         error(result, 0)
     end
     return result

@@ -32,10 +32,26 @@ return function(_, mock, eq)
     eq(r.performance.heal.total, 50, 'priority HP sample to heal command measured')
     Performance.healRequest(r)
     eq(r.performance.heal.count, 1, 'one measurement per selected heal')
+    local routineAt = Performance.startRoutine(r, 'healgroup')
+    mock.time = mock.time + 20
+    Performance.endRoutine(r, 'healgroup', routineAt)
+    eq(r.performance.routines.healgroup.total, 20, 'individual routine wall time measured')
+    local value, reason = Performance.measure(r, 'cures', function()
+        mock.time = mock.time + 10
+        return false, 'healing-first'
+    end)
+    eq(value, false, 'instrumentation preserves false return')
+    eq(reason, 'healing-first', 'instrumentation preserves reason return')
+    eq(r.performance.routines.cures.total, 10, 'direct policy timing measured')
+    eq(Performance.startRoutine(r, 'arbitrary-unbounded-name'), nil, 'routine keys are bounded')
     mock.time = saved + 30001
     at, casts = Performance.begin(r)
     Performance.finish(r, at, casts)
-    eq(#lines, 1, 'one bounded summary per window')
+    eq(#lines, 2, 'one main and one routine summary per window')
+    assert(
+        lines[2]:find('healgroup_count=1', 1, true),
+        'routine summary identifies the measured routine'
+    )
     assert(lines[1]:find('quiet_avg_ms=', 1, true), 'timing summary contains quiet wall time')
     eq(r.performance, nil, 'summary releases aggregated state')
     mock.time = saved

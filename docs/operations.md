@@ -1250,3 +1250,37 @@ sampling gaps within casts. `heal_request` measures priority tank HP sample
 to the selected heal command, excluding actual spell casting time. All are
 wall times, including frame-budget yields; they are not CPU measurements or
 the time since damage first occurred. Scan hit/miss counters show reuse.
+
+## Cleric cast recipients, routine timing and cures
+
+Target-dependent casts check their original recipient during casting. A dead,
+missing or hovering recipient stops the cast with `CAST_NOTARGET`; moving
+beyond 110% of the focused spell range returns `CAST_OUTOFRANGE`. Checks are
+paced at 100 ms and reacquire the spawn each time. Unknown spell target types
+or range data do not justify cancellation. Self, group and untargeted area
+spells ignore incidental target loss. Resurrection permits a corpse but still
+cancels if that corpse disappears. Existing tank-emergency preemption remains.
+
+The 30-second `CLR performance` summary now has a companion `CLR routines`
+line. It records count, average and maximum wall time for individual healing,
+cure, resurrection, buff, movement/DPS and priority-policy routines. These are
+inclusive timings: nested routines overlap and must not be summed as CPU cost.
+
+Cure tells and the single/group cure routines enqueue requests instead of
+casting immediately. The cleric processes that queue after direct healing.
+Duplicate requests for the same recipient coalesce, and a successful group
+cure consumes covered requests together. Queues are bounded, expire after
+15 seconds and clear on zone changes or when NoCures is enabled.
+
+Automatic curing checks the cleric and the selected group member when target
+buff data is populated, covering poison, disease, curse and corruption. It
+uses the selected action's negative counter effects to choose a matching cure,
+respects self-only abilities and group cure radius, and retains known counter
+families an action cannot remove. Explicit cure requests can still name a
+nearby PC. Gift of Living Death retains the Renewal spell path. This policy
+does not infer unseen group debuffs or add a new peer protocol.
+
+Only a successful cure starts the ten-second CureTimer. Failed attempts keep
+the request and retry after three seconds. Retargeting progresses across
+passes without waiting, and cures do not interrupt an active cast or bypass
+the healing-only lock. Reload only when safely idle after updating.

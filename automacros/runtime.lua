@@ -301,6 +301,22 @@ function R:waitCast(ms)
     while mq.gettime() < deadline do
         self:pumpCombatControls()
         local done = idle()
+        if not done then
+            local invalid = Cast.recipientFailure(self)
+            if invalid then
+                self:log(
+                    'Cast recipient invalid result='
+                        .. invalid
+                        .. ' spell='
+                        .. self.castRecipient.spell
+                        .. ' target_id='
+                        .. self.castRecipient.id
+                )
+                Cast.stop(self)
+                mq.delay(1000, idle)
+                return invalid
+            end
+        end
         if self.clericDPSCast and not require('automacros.cleric_melee').healthy(self) then
             require('automacros.cleric_melee').stop(self)
             Cast.stop(self)
@@ -371,6 +387,7 @@ function R:call(name, ...)
         started, casts = Performance.begin(self)
         Decision.begin(self)
     end
+    local routineStarted = Performance.startRoutine(self, key)
     local result
     if self.contained and key == 'classmainloop' then
         -- A failed pass must not end the script mid-fight; report and retry.
@@ -389,6 +406,7 @@ function R:call(name, ...)
     else
         result = f(self, ...)
     end
+    Performance.endRoutine(self, key, routineStarted)
     if started then
         self.decisionCache = nil
         self.priorityDecision = nil
