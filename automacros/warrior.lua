@@ -633,7 +633,10 @@ local function pickup(r, chosen, threatOnly)
     local outside = distance > math.min(30, melee)
     local needHate = (chosen.aggro >= 0 and chosen.aggro < 100)
         or num(TLO.Me.SecondaryPctAggro()) > 70
-    if not outside and not needHate then
+    -- Build a threat lead while tanking instead of waiting for a mercenary
+    -- to catch up. Add detours still request only emergency pickup.
+    local buildHate = not threatOnly and yes(TLO.Me.Combat()) and not outside
+    if not outside and not needHate and not buildHate then
         return false
     end
     local safe
@@ -727,11 +730,12 @@ local function pickup(r, chosen, threatOnly)
     then
         return true
     end
-    if not needHate then
+    if not needHate and not buildHate then
         return false
     end
     if
         not outside
+        and needHate
         and yes(TLO.Me.AbilityReady('Taunt')())
         and action(r, 'ability:Taunt', 1000, '/squelch /doability Taunt')
     then
@@ -741,7 +745,10 @@ local function pickup(r, chosen, threatOnly)
     if threatOnly and num(TLO.Target.Mezzed.SpellID()) > 0 then
         return aa('Ageless Enmity')
     end
-    return aa('Blast of Anger') or disc('taunt1') or disc('taunt2') or aa('Ageless Enmity')
+    return aa('Blast of Anger')
+        or disc('taunt1')
+        or disc('taunt2')
+        or (needHate and aa('Ageless Enmity'))
 end
 -- Camp recovery owns movement only while returning. Face the kill target
 -- and move relative to it, so returning never turns the tank's back on mobs.
@@ -1284,6 +1291,22 @@ function M.tick(r)
         action(r, 'face:' .. chosen.id, 500, '/face fast id ' .. chosen.id)
     end
     r:call('checkaggro')
+    if
+        combat
+        and assistAllowed
+        and campPursuit
+        and yes(TLO.Me.Standing())
+        and not yes(TLO.Me.Stunned())
+        and not yes(TLO.Me.Casting.ID())
+        and yes(TLO.Target.LineOfSight())
+        and num(TLO.Target.Mezzed.SpellID()) == 0
+        and num(TLO.Target.MaxRangeTo()) > 0
+        and num(TLO.Target.Distance3D()) <= num(TLO.Target.MaxRangeTo())
+    then
+        if yes(TLO.Me.AbilityReady('Kick')()) then
+            M.ability(r, 'Kick')
+        end
+    end
     r:call('sitcheck')
 end
 return M
