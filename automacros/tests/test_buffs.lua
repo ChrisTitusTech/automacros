@@ -102,6 +102,7 @@ return function(setup, mock, eq)
     mock.values['Me.Gem[' .. heal .. ']'] = '2'
     mock.values['Me.SpellReady[' .. heal .. ']'] = 'TRUE'
     mock.values['Spell[' .. heal .. '].MyCastTime.Raw'] = '0'
+    mock.values['Me.GemTimer[' .. heal .. '].Raw'] = '0'
     mock.values['Spell[' .. heal .. '].Stacks'] = 'FALSE'
     -- Model an instant heal: the gem stops being ready when accepted.
     local mq = require('mq')
@@ -110,6 +111,7 @@ return function(setup, mock, eq)
         send(line)
         if line == '/cast 2' then
             mock.values['Me.SpellReady[' .. heal .. ']'] = 'FALSE'
+            mock.values['Me.GemTimer[' .. heal .. '].Raw'] = '5000'
         end
     end
     eq(clr:call('autocastmemorized', heal), 'CAST_SUCCESS', 'direct heal unaffected by stack gate')

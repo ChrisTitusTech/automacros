@@ -60,7 +60,7 @@ function M.stop(r)
 end
 
 -- Spell gems and protective AAs share completion and client-error handling.
-local function performCast(r, spell, command, ready, targetId)
+local function performCast(r, spell, command, ready, targetId, cooldown)
     local c = state(r)
     if M.busy() then
         return 'CAST_DISTRACTED'
@@ -76,12 +76,14 @@ local function performCast(r, spell, command, ready, targetId)
     end
     local castTime = tonumber(TLO.Spell(spell).MyCastTime.Raw())
         or tonumber(TLO.Spell(spell).CastTime.Raw())
+    local cooldownBefore = cooldown()
     c.spell = spell
     c.outcome = nil
     r:command({}, command)
-    -- Global recovery can black out gems before the casting ID/window is
-    -- visible. Only a known instant spell may use readiness as activation
-    -- evidence; timed spells must wait for the actual cast to start.
+    -- Quick Time can make a heal instant even though MyCastTime remains
+    -- positive. Its own cooldown confirms a cast missed between pulses.
+    -- General readiness also drops during global recovery, so it cannot
+    -- confirm activation without a change in this spell/AA's reuse timer.
     local started = false
     local deadline = mq.gettime() + 1500
     while mq.gettime() < deadline do
@@ -90,7 +92,8 @@ local function performCast(r, spell, command, ready, targetId)
         if c.outcome then
             break
         end
-        if M.busy() or (castTime == 0 and not ready()) then
+        local timer = cooldown()
+        if M.busy() or (cooldownBefore and timer and timer > cooldownBefore) then
             started = true
             break
         end
@@ -116,7 +119,7 @@ local function performCast(r, spell, command, ready, targetId)
     return outcome or 'CAST_SUCCESS'
 end
 -- Pause the existing route while a cleric casts, then resume it.
-local function perform(r, spell, command, ready)
+local function perform(r, spell, command, ready, cooldown)
     -- Keep the intended recipient across the movement wait as a scalar ID.
     -- A manual retarget or disappearing spawn must not redirect this cast.
     local targetId = num(TLO.Target.ID())
@@ -130,7 +133,7 @@ local function perform(r, spell, command, ready)
             return not tlo.yes(TLO.Me.Moving())
         end)
     end
-    local ok, result = pcall(performCast, r, spell, command, ready, targetId)
+    local ok, result = pcall(performCast, r, spell, command, ready, targetId, cooldown)
     if paused and tlo.yes(TLO.AdvPath.Following()) and tlo.yes(TLO.AdvPath.Paused()) then
         r:command({}, '/afollow unpause')
     end
@@ -147,6 +150,8 @@ function M.cast(r, spell)
     end
     return perform(r, spell, '/cast ' .. gem, function()
         return TLO.Me.SpellReady(spell)() == true
+    end, function()
+        return tonumber(TLO.Me.GemTimer(spell).Raw())
     end)
 end
 function M.aa(r, id)
@@ -154,8 +159,13 @@ function M.aa(r, id)
     if spell == 'NULL' or TLO.Me.AltAbilityReady(id)() ~= true then
         return 'CAST_NOTREADY'
     end
+    -- Numeric AltAbilityTimer indices are group IDs, whereas AltAbility
+    -- indices are ability IDs. Resolve the name before any cast waits.
+    local ability = tlo.str(TLO.Me.AltAbility(id).Name())
     return perform(r, spell, '/squelch /alt act ' .. id, function()
         return TLO.Me.AltAbilityReady(id)() == true
+    end, function()
+        return tonumber(TLO.Me.AltAbilityTimer(ability)())
     end)
 end
 return M

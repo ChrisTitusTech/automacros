@@ -5,13 +5,16 @@ return function(setup, mock, eq)
     mock.values = {}
     local r = setup('clr')
     r.tankMonitor = nil
-    local issued, startAt, endAt, pauseTarget
+    local issued, startAt, endAt, pauseTarget, cooldownAt, reject
     r.command = function(_, _, line)
         mock.commands[#mock.commands + 1] = line
         if line == '/cast 2' then
             issued = mock.time
             -- Readiness may drop before the casting ID/window arrives.
             mock.values['Me.SpellReady[Remedy]'] = 'FALSE'
+        end
+        if line == '/squelch /alt act 463' then
+            issued = mock.time
         end
         if line == '/afollow pause' then
             mock.values['AdvPath.Paused'] = 'TRUE'
@@ -27,14 +30,24 @@ return function(setup, mock, eq)
         if issued and startAt and mock.time >= issued + startAt then
             mock.values['Me.Casting.ID'] = endAt and mock.time >= issued + endAt and '0' or '123'
         end
+        if issued and cooldownAt and mock.time >= issued + cooldownAt then
+            mock.values['Me.GemTimer[Remedy].Raw'] = '5000'
+            mock.values['Me.AltAbilityTimer[Guardian]'] = '90000'
+            if reject then
+                mock.events.autolua_cast_3.cb()
+            end
+        end
     end
     local function reset(castTime, start, finish)
         issued, startAt, endAt = nil, start, finish
         pauseTarget = nil
+        cooldownAt = nil
+        reject = nil
         mock.values = {
             ['Me.Class.ShortName'] = 'CLR',
             ['Me.Gem[Remedy]'] = '2',
             ['Me.SpellReady[Remedy]'] = 'TRUE',
+            ['Me.GemTimer[Remedy].Raw'] = '0',
             ['Me.Casting.ID'] = '0',
             ['Target.ID'] = '123',
             ['Spell[Remedy].MyCastTime.Raw'] = castTime,
@@ -45,10 +58,48 @@ return function(setup, mock, eq)
     assert(mock.time >= issued + 700, 'gem blackout cannot complete a timed heal before it starts')
     reset('600')
     eq(Cast.cast(r, 'Remedy'), 'CAST_NOTREADY', 'gem blackout alone cannot confirm a timed heal')
+    reset('0')
+    eq(
+        Cast.cast(r, 'Remedy'),
+        'CAST_NOTREADY',
+        'even an instant estimate cannot prove gem consumption'
+    )
+    reset('600')
+    mock.values['Me.GemTimer[Remedy].Raw'] = '1000'
+    eq(
+        Cast.cast(r, 'Remedy'),
+        'CAST_NOTREADY',
+        'an unchanged preexisting timer cannot confirm a cast'
+    )
     reset(nil)
     eq(Cast.cast(r, 'Remedy'), 'CAST_NOTREADY', 'missing cast time is not proof of an instant heal')
     reset('0')
+    cooldownAt = 20
     eq(Cast.cast(r, 'Remedy'), 'CAST_SUCCESS', 'known instant spell can confirm from cooldown')
+    reset('600')
+    cooldownAt = 20
+    local before = mock.time
+    eq(
+        Cast.cast(r, 'Remedy'),
+        'CAST_SUCCESS',
+        'Quick Time heal confirms despite positive estimated time'
+    )
+    assert(mock.time - before < 200, 'accelerated heal does not wait through the startup timeout')
+    reset('600')
+    cooldownAt, reject = 20, true
+    eq(
+        Cast.cast(r, 'Remedy'),
+        'CAST_INTERRUPTED',
+        'client interruption overrides a consumed cooldown'
+    )
+    reset('600')
+    cooldownAt = 20
+    mock.values['Me.AltAbilityReady[463]'] = 'TRUE'
+    mock.values['Me.AltAbility[463].Spell.Name'] = 'Guardian Spell'
+    mock.values['Me.AltAbility[463].Name'] = 'Guardian'
+    mock.values['Me.AltAbilityTimer[Guardian]'] = '0'
+    mock.values['Spell[Guardian Spell].MyCastTime.Raw'] = '1000'
+    eq(Cast.aa(r, 463), 'CAST_SUCCESS', 'AA own reuse timer also confirms a missed casting bar')
     reset('600', 20, 620)
     eq(Cast.cast(r, 'Remedy'), 'CAST_SUCCESS', 'ordinary timed heal completes')
     reset('600', 20, 620)
