@@ -713,6 +713,9 @@ local function pickup(r, chosen, threatOnly)
         if range <= 0 or distance > range or not safePickup() then
             return false
         end
+        if not yes(TLO.Target.LineOfSight()) then
+            return false
+        end
         if M.discipline(r, spell, false) == 'PENDING' then
             return issued(spell)
         end
@@ -1315,6 +1318,9 @@ function M.tick(r)
                     and spell ~= 'NULL'
                     and M.ready(r, spell)
                     and num(TLO.Me.CombatAbility(spell)()) > 0
+                    and (num(TLO.Spell(spell).MyRange()) <= 0 or num(TLO.Target.Distance3D()) <= num(
+                        TLO.Spell(spell).MyRange()
+                    ))
                     and (key ~= 'ref_SelfBuffSingle' or Buffs.selfStacks(spell))
                     and M.discipline(r, spell, false) == 'PENDING'
                 then
