@@ -150,11 +150,7 @@ function M.checkaggro(r, ...)
         defensive()
     end
     -- --Reaction Discs
-    if
-        on(r:abilityReady(text(r:read(s, 'shieldhit'))))
-        and num(TLO.Me.PctHPs()) < 70
-        and num(TLO.Me.Endurance()) > 500
-    then
+    if on(r:abilityReady(text(r:read(s, 'shieldhit')))) and num(TLO.Me.Endurance()) > 500 then
         r:call('discnow', text(r:read(s, 'shieldhit')))
     elseif
         -- The leap lands in front of the target, beyond normal stick control.
@@ -252,6 +248,15 @@ function M.setupspells(r, ...)
     Catalog.select(r, 'war', 'endregen')
     -- ---Aura usage
     Catalog.select(r, 'war', 'waraura')
+    for _, key in ipairs({
+        'ref_AbsorbTaunt',
+        'ref_StrikeDisc',
+        'ref_SelfBuffSingle',
+        'ref_AggroPet',
+    }) do
+        r:define(s, key, 'string', 'outer', 'NULL')
+        Catalog.select(r, 'war', key)
+    end
     Catalog.complete(r, 'war')
     do
         return nil

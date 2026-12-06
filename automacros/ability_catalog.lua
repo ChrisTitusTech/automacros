@@ -36,6 +36,10 @@ local keys = {
         'shieldhit',
         'endregen',
         'waraura',
+        'ref_AbsorbTaunt',
+        'ref_StrikeDisc',
+        'ref_SelfBuffSingle',
+        'ref_AggroPet',
     },
     brd = { 'song1', 'song2', 'song3', 'song4', 'song5', 'bmsong', 'aurasong', 'regensong' },
     clr = {

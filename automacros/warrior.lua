@@ -745,7 +745,8 @@ local function pickup(r, chosen, threatOnly)
     if threatOnly and num(TLO.Target.Mezzed.SpellID()) > 0 then
         return aa('Ageless Enmity')
     end
-    return aa('Blast of Anger')
+    return (needHate and aa('Blast of Anger'))
+        or disc('ref_AbsorbTaunt')
         or disc('taunt1')
         or disc('taunt2')
         or (needHate and aa('Ageless Enmity'))
@@ -1305,6 +1306,21 @@ function M.tick(r)
     then
         if yes(TLO.Me.AbilityReady('Kick')()) then
             M.ability(r, 'Kick')
+        end
+        if num(TLO.Me.PctEndurance()) > 25 then
+            for _, key in ipairs({ 'ref_SelfBuffSingle', 'ref_StrikeDisc', 'ref_AggroPet' }) do
+                local spell = r:get({}, key)
+                if
+                    spell
+                    and spell ~= 'NULL'
+                    and M.ready(r, spell)
+                    and num(TLO.Me.CombatAbility(spell)()) > 0
+                    and (key ~= 'ref_SelfBuffSingle' or Buffs.selfStacks(spell))
+                    and M.discipline(r, spell, false) == 'PENDING'
+                then
+                    break
+                end
+            end
         end
     end
     r:call('sitcheck')
