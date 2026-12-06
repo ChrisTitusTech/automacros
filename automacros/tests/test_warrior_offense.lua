@@ -125,6 +125,17 @@ return function(setup, mock, eq)
     mock.values['Spawn[id 100].Mezzed.SpellID'] = 123
     eq(War.safeAreaAggro(r, true), false, 'sleeping add blocks area damage')
     eq(War.safeAreaAggro(r), true, 'non-damaging area threat retains its existing safety policy')
+    local TLO = require('automacros.tlo').TLO
+    local spawn = TLO.Spawn
+    TLO.Spawn = function()
+        return {}
+    end
+    eq(
+        War.safeAreaAggro(r, true),
+        false,
+        'missing Spawn.Mezzed withholds area damage without error'
+    )
+    TLO.Spawn = spawn
 
     r = fresh()
     mock.values['Me.XTarget'] = 1

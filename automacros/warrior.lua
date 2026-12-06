@@ -708,8 +708,14 @@ function M.safeAreaAggro(r, damaging)
         if not (r.warriorXTIds and r.warriorXTIds[id]) then
             return false
         end
-        if damaging and num(TLO.Spawn('id ' .. id).Mezzed.SpellID()) > 0 then
-            return false
+        if damaging then
+            -- Some clients expose Mezzed only on Target, not generic Spawn.
+            -- Unknown crowd control must withhold damage, not crash the pass
+            -- or assume an add is safe to hit.
+            local mezzed = TLO.Spawn('id ' .. id).Mezzed
+            if not mezzed or not mezzed.SpellID or num(mezzed.SpellID()) > 0 then
+                return false
+            end
         end
     end
     return true
