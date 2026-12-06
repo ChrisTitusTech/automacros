@@ -432,6 +432,36 @@ function R:queryBuff(peer, spell, timeout)
     return result
 end
 
+-- One outstanding optional buff query. Call again on later passes; never delay
+-- healing for a peer. Identity changes and timeouts invalidate late replies.
+function R:queryBuffAsync(peer, spell, timeout)
+    local now, zone = mq.gettime(), TLO.Zone.ID()
+    local q = self.buffQuery
+    if not q or q.peer ~= peer or q.spell ~= spell or q.zone ~= zone then
+        q = { peer = peer, spell = spell, zone = zone, deadline = now + timeout }
+        self.buffQuery = q
+        self.counts.queries = self.counts.queries + 1
+        local sent = Bus.requestBuff(self, peer, spell, function(value)
+            if self.buffQuery == q and mq.gettime() <= q.deadline then
+                q.value, q.done = value, true
+            end
+        end)
+        if not sent then
+            q.done = true
+        end
+    end
+    if not q.done and now < q.deadline then
+        return nil, false
+    end
+    self.buffQuery = nil
+    local value = now <= q.deadline and q.value or nil
+    if value == nil then
+        self.counts.queryTimeouts = self.counts.queryTimeouts + 1
+        self:log('Actors buff query unavailable peer=' .. peer .. ' spell=' .. spell)
+    end
+    return value, true
+end
+
 function R:stop(reload)
     local anchor = reload and Camp.reloadAnchor(self)
     self.running = false

@@ -3655,3 +3655,5 @@ require('automacros.tests.test_camp_recovery')(setup, mock, eq)
 require('automacros.tests.test_warrior_offense')(setup, mock, eq)
 
 require('automacros.tests.test_warrior_defense')(setup, mock, eq)
+
+require('automacros.tests.test_cleric_performance')(setup, mock, eq)

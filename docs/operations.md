@@ -1208,3 +1208,20 @@ redistribution is appropriate.
 These aliases assume the fixed gem layout above; do not use with other spell
 sets or on other classes. Loading does not activate any heals. To remove an
 alias, use `/alias /qheal delete` (and likewise for the other names).
+
+## Cleric upkeep scheduling
+
+Group-buff inspection checks one recipient at a time across main-loop passes.
+Target acquisition and buff-cache population each have a 500 ms deadline;
+waiting for either does not suspend healing decisions. Combat, movement or
+invisibility cancels an in-progress downtime scan. Completed scans retain the
+one-minute interval.
+
+Mercenary recovery requests do not wait for a spawn and retry at most once
+every five seconds. Promised-heal buff queries run asynchronously with a
+one-second deadline; unavailable replies retain the existing cache fallback
+and retry cooldown. Late replies from an expired request or a previous tank
+or zone cannot update a newer request.
+
+After updating, gracefully reload the cleric only when safely idle, using
+**Reload AutoLua** or `/autolua stop` followed by `/lua run automacros`.

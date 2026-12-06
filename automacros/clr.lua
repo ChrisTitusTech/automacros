@@ -25,6 +25,9 @@ M.main = require('automacros.lifecycle').main
 
 function M.classmainloop(r, ...)
     Melee.guard(r)
+    if r.groupBuffScan and (Melee.inCombat() or on(TLO.Me.Moving()) or on(TLO.Me.Invis())) then
+        r.groupBuffScan = nil
+    end
     local casts = r.counts.castRequests
     local s = r:frame({}, ...)
     r:call('tankchangecheck')
@@ -664,11 +667,10 @@ function M.extraheal(r, ...)
         on(TLO.Group())
         and on(tlo.window(TLO.Window('MMGW_ManageWnd').Child('MMGW_SuspendButton')).Enabled())
         and on(TLO.Mercenary.State.Equal('DEAD')())
+        and mq.gettime() >= (r.mercenaryRetryAt or 0)
     then
+        r.mercenaryRetryAt = mq.gettime() + 5000
         r:command(s, '/notify MMGW_ManageWnd MMGW_SuspendButton LeftMouseUp')
-        r:wait(2000, function()
-            return on(TLO.Spawn('mercenary ' .. str(TLO.Group.Member(1).ID())).ID())
-        end)
     end
     if
         (
@@ -1015,73 +1017,81 @@ function M.healqueue(r, ...)
 end
 
 function M.buffgroup(r, ...)
-    if Tank.healingLock(r) then
+    if Tank.healingLock(r) or Melee.inCombat() or Cast.busy() then
+        r.groupBuffScan = nil
         return
     end
-    local s = r:frame({}, ...)
-    r:define(s, 'bmember', 'int', 'local', '0')
-    if num(r:read(s, 'groupbufftimer')) == 0 then
-        r:set(s, 'groupbufftimer', '1m')
+    local now, zone = mq.gettime(), num(TLO.Zone.ID())
+    local scan = r.groupBuffScan
+    if not scan or scan.zone ~= zone or now >= scan.expires then
+        scan = { index = 0, zone = zone, expires = now + 10000 }
+        r.groupBuffScan = scan
     end
-    for _i1 = 0, num(TLO.Group()) do
-        r:set(s, 'bmember', _i1)
-        if num(TLO.Group.Member(text(r:read(s, 'bmember'))).Distance()) < 100 then
-            r:command(s, '/target id ' .. str(TLO.Group.Member(text(r:read(s, 'bmember'))).ID()))
-            r:wait(500, function()
-                return num(TLO.Target.ID())
-                    == num(TLO.Group.Member(text(r:read(s, 'bmember'))).ID())
-            end)
-            r:wait(500, function()
-                return num(TLO.Target.BuffsPopulated()) == 1
-            end)
-            local id = num(TLO.Group.Member(text(r:read(s, 'bmember'))).ID())
-            local spell = r:get({}, 'GroupBuff')
-            if
-                num(TLO.Target.ID()) == id
-                and Buffs.canRetry(r, spell, id)
-                and Buffs.needed(spell, id)
-            then
-                r:set(s, 'GroupBuffRecast', '1')
-                r.groupBuffTarget = id
-                break
-            end
+    local function advance(done)
+        scan.index, scan.id, scan.stage = scan.index + 1, nil, nil
+        if done or scan.index > math.min(5, num(TLO.Group())) then
+            r.groupBuffScan = nil
+            r:set({}, 'groupbufftimer', '1m')
         end
     end
-    do
-        return nil
+    -- Only one recipient per pass. Store scalar IDs/timestamps across pulses.
+    local id = num(TLO.Group.Member(scan.index).ID())
+    if id <= 0 or num(TLO.Group.Member(scan.index).Distance()) >= 100 then
+        advance()
+        return
     end
-    -- ----------------------------------------------------------------------------
-    -- SUB: HealXT
-    -- ----------------------------------------------------------------------------
+    if scan.id and scan.id ~= id then
+        scan.id, scan.stage = nil, nil
+    end
+    if not scan.id then
+        scan.id, scan.stage, scan.deadline = id, 'target', now + 500
+        r:command({}, '/target id ' .. id)
+        return
+    end
+    if num(TLO.Target.ID()) ~= id then
+        -- Do not inspect another target's buffs or fight manual retargeting.
+        if scan.stage == 'buffs' or now >= scan.deadline then
+            advance()
+        end
+        return
+    end
+    if scan.stage == 'target' then
+        scan.stage, scan.deadline = 'buffs', now + 500
+    end
+    if not on(TLO.Target.BuffsPopulated()) then
+        if now >= scan.deadline then
+            advance()
+        end
+        return
+    end
+    local spell = r:get({}, 'GroupBuff')
+    local needed = Buffs.canRetry(r, spell, id) and Buffs.needed(spell, id)
+    if needed then
+        r:set({}, 'GroupBuffRecast', '1')
+        r.groupBuffTarget = id
+    end
+    advance(needed)
 end
 
 function M.healxt(r, ...)
     local s = r:frame({}, ...)
-    r:define(s, 'emember', 'int', 'local', '0')
     r:define(s, 'worsthurtid', 'int', 'local', '0')
     r:define(s, 'worsthp', 'int', 'local', '100')
     r:define(s, 'worsthurtname', 'string', 'local', 'NULL')
     r:define(s, 'nexthealspell', 'string', 'local', 'NULL')
-    for _i2 = 1, 10 do
-        r:set(s, 'emember', _i2)
-        if
-            on(TLO.Me.XTarget(text(r:read(s, 'emember'))).Type.Equal('PC')())
-            and not on(TLO.Me.XTarget(text(r:read(s, 'emember'))).Hovering())
-            and on(TLO.Me.XTarget(text(r:read(s, 'emember'))).Type.NotEqual('Corpse')())
-        then
-            if
-                num(TLO.Me.XTarget(text(r:read(s, 'emember'))).Distance()) <= 200
-                and num(TLO.Me.XTarget(text(r:read(s, 'emember'))).PctHPs()) <= num(
-                    r:read(s, 'worsthp')
-                )
-                and num(TLO.Me.XTarget(text(r:read(s, 'emember'))).PctHPs()) >= 1
-            then
-                r:set(s, 'worsthurtid', str(TLO.Me.XTarget(text(r:read(s, 'emember'))).ID()))
-                r:set(s, 'worsthurtname', str(TLO.Me.XTarget(text(r:read(s, 'emember'))).Name()))
-                r:set(s, 'worsthp', str(TLO.Me.XTarget(text(r:read(s, 'emember'))).PctHPs()))
+    local worstId, worstName, worstHp = 0, 'NULL', 100
+    for i = 1, 10 do
+        local member = TLO.Me.XTarget(i)
+        if eqi(str(member.Type()), 'PC') and not on(member.Hovering()) then
+            local hp = num(member.PctHPs())
+            if num(member.Distance()) <= 200 and hp >= 1 and hp <= worstHp then
+                worstId, worstName, worstHp = num(member.ID()), str(member.Name()), hp
             end
         end
     end
+    r:set(s, 'worsthurtid', worstId)
+    r:set(s, 'worsthurtname', worstName)
+    r:set(s, 'worsthp', worstHp)
     if
         num(r:read(s, 'worsthurtid')) > 0
         and num(r:read(s, 'worsthp')) <= num(r:read(s, 'grouphealpoint'))
@@ -1265,85 +1275,64 @@ function M.healgroup(r, ...)
     r:define(s, 'worsthp', 'int', 'local', '100')
     r:define(s, 'worsthurtid', 'int', 'local', '0')
     r:define(s, 'worsthurtname', 'string', 'local', 'NULL')
-    r:define(s, 'gmember', 'int', 'local', '0')
     r:define(s, 'HurtMember', 'int', 'local', '0')
-    for _i3 = 0, num(TLO.Group()) do
-        r:set(s, 'gmember', _i3)
+    local worstId, worstName, worstHp, hurt = 0, 'NULL', 100, 0
+    local petId, petName, petHp = 0, 'NULL', 100
+    local healRange = num(r:read(s, 'healspellrange'))
+    local groupPoint = num(r:read(s, 'grouphealpoint'))
+    local petPoint = num(r:read(s, 'pethealpoint'))
+    for i = 0, num(TLO.Group()) do
         if
-            num(TLO.Group.Member(text(r:read(s, 'gmember'))).ID()) == num(r:read(s, 'qmtarget'))
+            num(TLO.Group.Member(i).ID()) == num(r:read(s, 'qmtarget'))
             and num(TLO.Me.PctMana()) > 60
-            and num(TLO.Group.Member(text(r:read(s, 'gmember'))).PctMana()) < 50
+            and num(TLO.Group.Member(i).PctMana()) < 50
             and on(TLO.Me.AltAbilityReady('Quiet Miracle')())
             and on(TLO.Group())
             and (
-                not on(TLO.Group.Member(text(r:read(s, 'gmember'))).Hovering())
-                or on(TLO.Group.Member(text(r:read(s, 'gmember'))).Type.NotEqual('Corpse')())
+                not on(TLO.Group.Member(i).Hovering())
+                or not eqi(str(TLO.Group.Member(i).Type()), 'Corpse')
             )
         then
-            r:call('aanow', '135', str(TLO.Group.Member(text(r:read(s, 'gmember'))).ID()))
+            r:call('aanow', '135', str(TLO.Group.Member(i).ID()))
         end
+        -- Quiet Miracle can yield. Reacquire the member after that action.
+        local member = TLO.Group.Member(i)
+        local hp, distance = num(member.PctHPs()), num(member.Distance())
         if
-            num(TLO.Group.Member(text(r:read(s, 'gmember'))).Distance())
-                <= num(r:read(s, 'healspellrange'))
-            and num(TLO.Group.Member(text(r:read(s, 'gmember'))).PctHPs()) < 100
-            and not on(TLO.Group.Member(text(r:read(s, 'gmember'))).Hovering())
-            and on(TLO.Group.Member(text(r:read(s, 'gmember'))).Type.NotEqual('Corpse')())
-            and (num(TLO.Group.Member(text(r:read(s, 'gmember'))).PctHPs()) >= 1)
+            distance <= healRange
+            and hp >= 1
+            and hp < 100
+            and not on(member.Hovering())
+            and not eqi(str(member.Type()), 'Corpse')
         then
-            if
-                (num(TLO.Group.Member(text(r:read(s, 'gmember'))).Distance()) < 100)
-                and (num(TLO.Group.Member(text(r:read(s, 'gmember'))).PctHPs()) < num(
-                    r:read(s, 'grouphealpoint')
-                ))
-                and (num(TLO.Group.Member(text(r:read(s, 'gmember'))).PctHPs()) >= 1)
-            then
-                r:set(s, 'HurtMember', num(r:read(s, 'hurtmember')) + 1)
+            if distance < 100 and hp < groupPoint then
+                hurt = hurt + 1
             end
-            if
-                num(TLO.Group.Member(text(r:read(s, 'gmember'))).PctHPs())
-                    <= num(r:read(s, 'worsthp'))
-                and ((num(TLO.Me.XTarget(1).PctHPs()) <= 99) or num(
-                    TLO.Group.Member(text(r:read(s, 'gmember'))).Distance()
-                ) < 50)
-                and (num(TLO.Group.Member(text(r:read(s, 'gmember'))).PctHPs()) >= 1)
-            then
-                r:set(s, 'worsthurtid', str(TLO.Group.Member(text(r:read(s, 'gmember'))).ID()))
-                r:set(s, 'worsthurtname', str(TLO.Group.Member(text(r:read(s, 'gmember'))).Name()))
-                r:set(s, 'worsthp', str(TLO.Group.Member(text(r:read(s, 'gmember'))).PctHPs()))
+            if hp <= worstHp and (num(TLO.Me.XTarget(1).PctHPs()) <= 99 or distance < 50) then
+                worstId, worstName, worstHp = num(member.ID()), str(member.Name()), hp
             end
         end
-        if on(TLO.Group.Member(text(r:read(s, 'gmember'))).Pet.ID()) then
+        -- Pet healing is disabled by default; avoid its TLO reads in that mode.
+        if petPoint > 0 and on(member.Pet.ID()) then
+            local hp = num(member.Pet.PctHPs())
             if
-                num(TLO.Group.Member(text(r:read(s, 'gmember'))).Pet.Distance())
-                    <= num(r:read(s, 'healspellrange'))
-                and (num(TLO.Group.Member(text(r:read(s, 'gmember'))).Pet.PctHPs()) <= num(
-                    r:read(s, 'worsthp')
-                ))
-                and (num(TLO.Group.Member(text(r:read(s, 'gmember'))).Pet.PctHPs()) <= num(
-                    r:read(s, 'pethealpoint')
-                ))
-                and num(r:read(s, 'pethealpoint')) > 0
-                and (num(r:read(s, 'petworsthp')) > num(r:read(s, 'grouphealpoint')))
-                and (num(r:read(s, 'worsthp')) > num(r:read(s, 'grouphealpoint')))
+                num(member.Pet.Distance()) <= healRange
+                and hp <= worstHp
+                and hp <= petPoint
+                and petHp > groupPoint
+                and worstHp > groupPoint
             then
-                r:set(
-                    s,
-                    'petworsthurtid',
-                    str(TLO.Group.Member(text(r:read(s, 'gmember'))).Pet.ID())
-                )
-                r:set(
-                    s,
-                    'petworsthurtname',
-                    str(TLO.Group.Member(text(r:read(s, 'gmember'))).Pet.Name())
-                )
-                r:set(
-                    s,
-                    'petworsthp',
-                    str(TLO.Group.Member(text(r:read(s, 'gmember'))).Pet.PctHPs())
-                )
+                petId, petName, petHp = num(member.Pet.ID()), str(member.Pet.Name()), hp
             end
         end
     end
+    r:set(s, 'worsthurtid', worstId)
+    r:set(s, 'worsthurtname', worstName)
+    r:set(s, 'worsthp', worstHp)
+    r:set(s, 'HurtMember', hurt)
+    r:set(s, 'petworsthurtid', petId)
+    r:set(s, 'petworstname', petName)
+    r:set(s, 'petworsthp', petHp)
     -- =============Main Tank Buff Check
     if
         num(TLO.Target.ID()) == num(r:read(s, 'tankid'))
@@ -1521,7 +1510,10 @@ function M.promisedheal(r, ...)
         r:set(s, 'buffSource', 'self')
         r:set(s, 'remaining', str(TLO.Me.BuffDuration(text(r:read(s, 'promheal'))).Raw()))
     else
-        local value = r:queryBuff(r:get(s, 'tankname'), r:get(s, 'promheal'), 1000)
+        local value, done = r:queryBuffAsync(r:get(s, 'tankname'), r:get(s, 'promheal'), 1000)
+        if not done then
+            return
+        end
         if value ~= nil then
             r:set(s, 'remaining', tonumber(value) or 0)
             r:set(s, 'buffSource', 'Actors')

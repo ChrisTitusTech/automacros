@@ -222,20 +222,27 @@ function M.notice(r, message)
         M.send(r, peer, { kind = 'notice', text = message })
     end
 end
+-- Start a buff request without yielding; reply validation is shared by both APIs.
+function M.requestBuff(r, peer, spell, callback)
+    return M.send(r, peer, { kind = 'buff', spell = spell }, function(p)
+        local value
+        if
+            p
+            and p.kind == 'buff'
+            and p.spell == spell
+            and type(p.value) == 'string'
+            and (p.value == 'NULL' or tonumber(p.value))
+        then
+            value = p.value
+        end
+        callback(value)
+    end)
+end
 function M.buff(r, peer, spell, timeout)
     local response, done
     if
-        not M.send(r, peer, { kind = 'buff', spell = spell }, function(p)
-            if
-                p
-                and p.kind == 'buff'
-                and p.spell == spell
-                and type(p.value) == 'string'
-                and (p.value == 'NULL' or tonumber(p.value))
-            then
-                response = p.value
-            end
-            done = true
+        not M.requestBuff(r, peer, spell, function(value)
+            response, done = value, true
         end)
     then
         return nil
