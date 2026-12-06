@@ -726,8 +726,14 @@ end
 function M.deathsub(r, ...)
     local s = r:frame({}, ...)
     r:command(s, '/echo You are sleeping with the fishes')
-    if num(r:read(s, 'returntocamp')) ~= 0 then
-        r:set(s, 'ReturnToCamp', '0')
+    -- Death pauses owned movement, not the user's camp preference or anchor.
+    -- Zone checks still prevent return movement after release to another zone.
+    Camp.stop(r)
+    if r.campStickOwned then
+        r:command(s, '/stick off')
+    end
+    if r.warrior then
+        require('automacros.warrior').stopCampReturn(r)
     end
     ::deathsubwait::
     -- Hovering may last indefinitely; keep stop/reload and settings responsive.

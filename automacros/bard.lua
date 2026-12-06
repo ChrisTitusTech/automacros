@@ -6,6 +6,7 @@ local TLO = tlo.TLO
 local read, num = tlo.str, tlo.number
 local Coord = require('automacros.coordination')
 local Buffs = require('automacros.buffs')
+local Camp = require('automacros.camp')
 local M = {}
 
 -- Locally installed spell data: rank I (12712) triggers group 108042,
@@ -780,6 +781,10 @@ function M.updateFocus(r)
         r:log('Bard kill focus id=' .. tostring(id or 0))
     end
     r:set({}, 'autotargetid', id or 0)
+    -- Enforce the leash even when defense or crowd control consumes this pulse.
+    if chosen and not Camp.canPursue(r, TLO.Spawn('id ' .. chosen.id)) then
+        stopMelee(r)
+    end
     return chosen, list
 end
 local function buffRemaining(r, kind, spell)
@@ -1337,6 +1342,10 @@ function M.engageFocus(r, focus)
         stopMelee(r)
         r:command({}, '/squelch /target id ' .. focus.id)
         return true
+    end
+    if not Camp.canPursue(r, TLO.Target) then
+        stopMelee(r)
+        return false
     end
     local range = (r:get({}, 'AutoCampRadius') or 60) + 20
     -- Nearby melee engagement does not require spell line of sight, matching

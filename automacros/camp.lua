@@ -29,6 +29,34 @@ local function coordinates(r, y, x, z, zone)
     r:set({}, 'AutoCampZ', z)
     r:set({}, 'AutoCampZone', zone)
 end
+local function inside(spawn, cy, cx, cz, radius)
+    if not spawn then
+        return false
+    end
+    local y, x, z = tonumber(spawn.Y()), tonumber(spawn.X()), tonumber(spawn.Z())
+    return finite(y)
+        and finite(x)
+        and finite(z)
+        and (y - cy) ^ 2 + (x - cx) ^ 2 + (z - cz) ^ 2 <= radius ^ 2
+end
+
+-- Camp melee may follow only while both character and target remain inside
+-- the exact saved boundary. Ranged support does not use this pursuit gate.
+function M.canPursue(r, target)
+    if r:get({}, 'ReturnToCamp') ~= 1 then
+        return true
+    end
+    local cy, cx, cz = r:get({}, 'AutoCampY'), r:get({}, 'AutoCampX'), r:get({}, 'AutoCampZ')
+    local radius = tonumber(r:get({}, 'AutoCampRadius')) or 30
+    if
+        r:get({}, 'AutoCampZone') ~= num(TLO.Zone.ID())
+        or not (finite(cy) and finite(cx) and finite(cz) and finite(radius) and radius > 0)
+    then
+        return false
+    end
+    return inside(TLO.Me, cy, cx, cz, radius) and inside(target, cy, cx, cz, radius)
+end
+
 function M.capture(r)
     local y, x, z = position()
     local zone = num(TLO.Zone.ID())

@@ -7,6 +7,7 @@ local read, num, yes = tlo.str, tlo.number, tlo.yes
 local Obs = require('automacros.observer')
 local Coord = require('automacros.coordination')
 local Buffs = require('automacros.buffs')
+local Camp = require('automacros.camp')
 local M = {}
 local function readyState(spell)
     return read(TLO.Me.CombatAbilityReady(spell)())
@@ -537,22 +538,12 @@ end
 -- existing 100-unit hostile scan cap; never extend pursuit based solely on
 -- distance from the warrior or an unvalidated camp anchor.
 local function inCampEngagement(r, chosen)
-    if
-        r:get({}, 'ReturnToCamp') ~= 1
-        or r:get({}, 'AutoCampZone') ~= num(TLO.Zone.ID())
-        or num(TLO.Zone.ID()) <= 0
-        or not yes(TLO.Target.LineOfSight())
-    then
-        return false
-    end
-    local y, x, z = tonumber(TLO.Target.Y()), tonumber(TLO.Target.X()), tonumber(TLO.Target.Z())
-    local cy, cx, cz = r:get({}, 'AutoCampY'), r:get({}, 'AutoCampX'), r:get({}, 'AutoCampZ')
-    if not (y and x and z and cy and cx and cz) then
-        return false
-    end
-    local radius = math.min(100, math.max(60, (r:get({}, 'AutoCampRadius') or 30) + 40))
-    return chosen.distance <= 100 and (y - cy) ^ 2 + (x - cx) ^ 2 + (z - cz) ^ 2 <= radius ^ 2
+    return r:get({}, 'ReturnToCamp') == 1
+        and yes(TLO.Target.LineOfSight())
+        and chosen.distance <= 100
+        and Camp.canPursue(r, TLO.Target)
 end
+
 -- Inspect the union of the NPCs around the tank and selected target.
 -- Never assume raw nearby spawn counts are all engaged enemies. The scan
 -- fails closed if positions or the native spawn API are unavailable.
@@ -795,7 +786,9 @@ function M.returnToCamp(r, targetId)
     end
     local dy, dx = cy - y, cx - x
     local distance = math.sqrt(dy * dy + dx * dx)
-    if distance <= 5 or (not w.returningToCamp and distance <= 40) then
+    local trigger = math.min(40, tonumber(r:get({}, 'AutoCampRadius')) or 30)
+    local distance3D = math.sqrt(distance * distance + (cz - z) ^ 2)
+    if distance <= 5 or (not w.returningToCamp and distance3D <= trigger) then
         M.stopCampReturn(r)
         return false
     end
@@ -1071,6 +1064,19 @@ function M.tick(r)
         return
     end
     Coord.publish(r, chosen.id)
+    -- Leash movement before any defensive action can consume this pulse.
+    local campPursuit =
+        Camp.canPursue(r, currentId == chosen.id and TLO.Target or TLO.Spawn('id ' .. chosen.id))
+    if not campPursuit then
+        if yes(TLO.Stick.Active()) or read(TLO.Stick.Status()) == 'ON' then
+            cmd(r, '/stick off')
+        end
+        if combat then
+            cmd(r, '/squelch /attack off')
+            combat = false
+        end
+        r:logAction('camp-pursuit', 'Warrior holding pursuit at camp boundary')
+    end
     local returningToCamp = M.returnToCamp(r, chosen.id)
     -- Do not delay lifesaving defense while temporarily taunting an add.
     if w.threat and num(TLO.Me.PctHPs()) <= 35 then
@@ -1090,7 +1096,8 @@ function M.tick(r)
         -- An interrupted taunt detour may have turned attack off. Resume
         -- damage only after the kill target is confirmed on this client.
         if
-            num(TLO.Target.ID()) == chosen.id
+            campPursuit
+            and num(TLO.Target.ID()) == chosen.id
             and r:get({}, 'UseMelee') == 1
             and chosen.hp <= (r:get({}, 'AutoAssistAt') or 100)
             and not yes(TLO.Me.Combat())
@@ -1159,28 +1166,12 @@ function M.tick(r)
     end
     -- A nearby target can still be outside camp. Never let stick turn
     -- initial pickup into unlimited pursuit of a fleeing mob.
-    local campPursuit = true
-    if r:get({}, 'ReturnToCamp') == 1 and r:get({}, 'AutoCampZone') == num(TLO.Zone.ID()) then
-        local cy, cx, cz = r:get({}, 'AutoCampY'), r:get({}, 'AutoCampX'), r:get({}, 'AutoCampZ')
-        local radius = (r:get({}, 'AutoCampRadius') or 30) + 40
-        for _, prefix in ipairs({ TLO.Me, TLO.Target }) do
-            local y, x, z = tonumber(prefix.Y()), tonumber(prefix.X()), tonumber(prefix.Z())
-            if
-                not (y and x and z and cy and cx and cz)
-                or (y - cy) ^ 2 + (x - cx) ^ 2 + (z - cz) ^ 2 > radius ^ 2
-            then
-                campPursuit = false
-            end
-        end
-        if not campPursuit then
-            if yes(TLO.Stick.Active()) or read(TLO.Stick.Status()) == 'ON' then
-                cmd(r, '/stick off')
-            end
-            r:logAction('camp-pursuit', 'Warrior holding pursuit at camp boundary')
-        end
-    end
-    if r:get({}, 'UseMelee') == 1 and chosen.hp <= (r:get({}, 'AutoAssistAt') or 100) then
+    local assistAllowed = r:get({}, 'UseMelee') == 1
+        and chosen.hp <= (r:get({}, 'AutoAssistAt') or 100)
+    if assistAllowed then
         pickup(r, chosen)
+    end
+    if assistAllowed and campPursuit then
         if not combat and (chosen.distance < 60 or inCampEngagement(r, chosen)) then
             if not yes(TLO.Me.Standing()) then
                 action(r, 'stand', 500, '/stand')
@@ -1234,14 +1225,16 @@ function M.tick(r)
         end
     end
     -- Respect the configured assist threshold before dispatching threat abilities.
-    if not combat and r:get({}, 'UseMelee') == 1 then
+    if not combat and r:get({}, 'UseMelee') == 1 and (campPursuit or not assistAllowed) then
+        -- Waiting for the assist threshold must not postpone self-preservation.
+        M.mitigate(r, hard)
         return
     end
     -- Prioritize actual lost add threat over optional reaction discs.
     -- The primary mob's pickup cooldown must not delay taunting another.
     if
-        combat
-        and r:get({}, 'UseMelee') == 1
+        (combat or not campPursuit)
+        and assistAllowed
         and #list > 1
         and not w.pending
         and num(TLO.Me.PctHPs()) > 35

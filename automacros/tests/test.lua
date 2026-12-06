@@ -860,7 +860,10 @@ do
     w:set({}, 'AutoCampY', -1724.63)
     w:set({}, 'AutoCampX', -1768.75)
     w:set({}, 'AutoCampZ', 5.35)
-    w:set({}, 'AutoCampRadius', 30)
+    w:set({}, 'AutoCampRadius', 70)
+    mock.values['Me.Y'] = -1724.63
+    mock.values['Me.X'] = -1768.75
+    mock.values['Me.Z'] = 5.35
     w:set({}, 'UseMelee', 1)
     w:set({}, 'AutoAssistAt', 100)
     w.funcs.checkaggro = function() end
@@ -1159,6 +1162,7 @@ do
     local warrior = setup('war')
     warrior:set({}, 'ReturnToCamp', 1)
     warrior:set({}, 'AutoCampZone', 824)
+    warrior:set({}, 'AutoCampRadius', 60)
     warrior:set({}, 'AutoCampY', 0)
     warrior:set({}, 'AutoCampX', 0)
     warrior:set({}, 'AutoCampZ', 0)
@@ -1228,6 +1232,10 @@ do
     mock.values['Me.PctHPs'] = 20
     warrior:set({}, 'UseMelee', 1)
     warrior:set({}, 'AutoAssistAt', 100)
+    mock.values['Me.Y'] = 20
+    mock.values['Target.Y'] = 25
+    mock.values['Target.X'] = 0
+    mock.values['Target.Z'] = 0
     War.tick(warrior)
     eq(mitigations, 1, 'ordinary recovery still runs emergency mitigation')
     eq(
@@ -3631,3 +3639,5 @@ require('automacros.tests.test_bard_camp_modes')(setup, mock, eq)
 require('automacros.tests.test_lifecycle')(setup, mock, eq)
 
 require('automacros.tests.test_runtime_guards')(setup, mock, eq)
+
+require('automacros.tests.test_camp_recovery')(setup, mock, eq)

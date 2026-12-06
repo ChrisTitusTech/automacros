@@ -110,8 +110,8 @@ return function(setup, mock, eq)
                 end
                 eq(
                     issued(before, '/squelch /attack on'),
-                    melee == 1,
-                    label .. ' melee follows toggle outside camp'
+                    melee == 1 and camp == 0,
+                    label .. ' anchored melee does not chase outside camp'
                 )
                 eq(sawMez, mez == 1, label .. ' XTarget add mez follows toggle outside camp')
                 local support = 0

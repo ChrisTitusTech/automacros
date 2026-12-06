@@ -2642,7 +2642,7 @@ return function(setup, mock, eq)
     before = #mock.commands
     tick(monk)
     eq(monk.monk.feign, nil, 'death cancels owned feign without claiming recovery')
-    eq(monk.monk.camp, nil, 'death clears the stale camp')
+    eq(monk.monk.camp, savedCamp, 'death preserves the same-zone group camp')
     assert(
         not commandsSince(before, '/stand') and not commandsSince(before, '/squelch /attack on'),
         'do not stand or attack in the death animation'

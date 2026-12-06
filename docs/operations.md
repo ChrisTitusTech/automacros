@@ -171,8 +171,10 @@ if no secondary song, recovery song or item is currently due. It does not idle
 until each core song individually reaches its expiry threshold.
 
 Bard songs, group support, slow and add mez follow the same rules with camp
-on or off. Camp controls return positioning and does not hold combat actions
-until mobs enter its radius. XTarget adds remain eligible for mez within
+on or off. With Return to camp enabled, bard melee requires both bard and
+target inside the saved camp radius; crossing it releases attack and stick.
+Songs, slow and mez remain available for eligible encounter mobs outside camp.
+XTarget adds remain eligible for mez within
 ability range, line of sight and level limits; the kill target is never mezzed.
 Auto melee enables attack and stick on the kill target within the configured
 distance and assist HP limits, even without a camp. Disabling Auto melee
@@ -224,6 +226,13 @@ checks after protective target acquisition. Wrapped negative cast countdowns
 are treated as finished, preserving the near-completion interruption guard.
 
 ## Shared group camp coordinates
+
+Death stops owned movement while preserving the camp toggle and anchor. After
+same-zone resurrection, camp positioning resumes; an anchor from another zone
+never permits return movement or camp melee. Warrior and bard melee pursuit
+uses the configured camp radius without an extra pursuit margin. Ranged aggro
+and support remain available while waiting for incoming mobs. Battle Leap is
+reserved for camp-off use because its landing position bypasses stick control.
 
 `group-camp.patch` and `camp.lua` add an exact, zone-scoped Y/X/Z camp
 anchor to all four classes. On a safe idle group, restart the scripts and
@@ -553,9 +562,9 @@ confirmation wait at 25% HP or below on a hard or health-escalated fight.
 
 The tank can engage a validated
 living encounter beyond the legacy 60-unit gate when it is visible and
-within the current zone's camp radius plus 40 units (minimum 60, maximum
+within the current zone's camp radius (with a separate acquisition cap of
 100 units). This preserves the hostile scan cap and avoids standing idle
-while the monk fights a mob slightly outside the default tank radius.
+when a larger camp radius is explicitly configured.
 
 Before starting melee, the warrior
 may draw a confirmed living extended target toward camp with a learned
@@ -573,7 +582,9 @@ XTarget and there are no untracked NPCs in those areas.
 
 The warrior's combat stick does not use `moveback`, so close mobs do not
 continually push him backward. With return-to-camp enabled in the same zone,
-drifting more than 40 horizontal units starts combat recovery. He stops stick,
+drifting beyond the smaller of 40 units and the configured camp radius
+starts combat recovery, using the same 3D distance as the pursuit boundary.
+He stops stick,
 faces the published kill target, and uses forward/back/strafe movement toward
 the camp anchor until within 5 units. Add-taunt detours wait during recovery;
 urgent defensive abilities remain available. Recovery releases its movement

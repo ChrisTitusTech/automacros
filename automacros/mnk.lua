@@ -2625,7 +2625,9 @@ function M.classmainloop(r)
         if s.feign then
             r:log('Monk: death interrupted owned feign; cancelling pull')
         end
-        invalidateCamp(r, s, 'Died; waiting for resurrection')
+        -- Cancel the trip and owned feign, but keep the same-zone group anchor.
+        -- The zone guard below invalidates it if release changes zones.
+        reset(r, s, 'Died; waiting for resurrection')
         return
     end
     -- Unknown health must not erase camp or trigger abilities as if it were zero.

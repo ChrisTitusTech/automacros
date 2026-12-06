@@ -157,7 +157,10 @@ function M.checkaggro(r, ...)
     then
         r:call('discnow', text(r:read(s, 'shieldhit')))
     elseif
-        on(TLO.Me.AltAbilityReady('Battle Leap')())
+        -- The leap lands in front of the target, beyond normal stick control.
+        -- Keep camp combat anchored; this optional movement is for camp-off use.
+        num(r:read(s, 'returntocamp')) ~= 1
+        and on(TLO.Me.AltAbilityReady('Battle Leap')())
         and not on(TLO.Me.Song('Battle Leap').ID())
         and num(TLO.Target.Distance()) < 50
     then
