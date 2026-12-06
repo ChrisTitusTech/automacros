@@ -37,6 +37,11 @@ local function action(r, key, interval, line)
     cmd(r, line)
     return true
 end
+local function majorDefense(r, spell)
+    return spell == r:get({}, 'meleemit')
+        or spell == r:get({}, 'missall')
+        or spell == r:get({}, 'parryall')
+end
 function M.ready(r, spell)
     local w = state(r)
     if
@@ -51,6 +56,16 @@ function M.ready(r, spell)
         or not rawReady(spell)
     then
         return false
+    end
+    if spell == r:get({}, 'defenseac') then
+        local active = read(TLO.Me.ActiveDisc.Name())
+        if
+            num(TLO.Me.ActiveDisc.ID()) > 0
+            or (active ~= '' and active ~= 'NULL')
+            or (w.defenseSlot and mq.gettime() < w.defenseSlot.untilTime)
+        then
+            return false
+        end
     end
     local cost = num(TLO.Spell(spell).EnduranceCost())
     if cost > 0 and num(TLO.Me.Endurance()) < cost then
@@ -99,7 +114,11 @@ local function request(r, spell, now)
     cmd(r, string.format('/doability %q', spell))
     -- The AC defense's active effect can arrive after its readiness update.
     -- A one-second timeout falsely disabled Courageous Defense in live play.
-    local confirmationMs = spell == r:get({}, 'defenseac') and 2500 or 1000
+    local major = majorDefense(r, spell)
+    local confirmationMs = (spell == r:get({}, 'defenseac') or major) and 2500 or 1000
+    if major then
+        w.defenseSlot = { spell = spell, untilTime = now + 3000 }
+    end
     w.pending =
         { spell = spell, kind = 'activate', deadline = now + confirmationMs, requested = now }
     w.retry[spell] = now + 1000
@@ -187,7 +206,24 @@ function M.updateDisc(r)
     local ready = readyState(p.spell)
     local recast = num(TLO.Spell(p.spell).RecastTime.Raw())
     local buffActive = num(TLO.Me.BuffDuration(p.spell).Raw()) > 0
-    if active == p.spell or ready == 'FALSE' or ready == '0' or buffActive then
+    local cooldown = ready == 'FALSE' or ready == '0'
+    local major = majorDefense(r, p.spell)
+    -- Cooldown changes can precede the actual slot effect. Keep major
+    -- defenses pending through that gap instead of opening it to AC upkeep.
+    if active == p.spell or buffActive or (cooldown and (not major or now >= p.deadline)) then
+        if major then
+            local duration = num(TLO.Spell(p.spell).Duration.TotalSeconds()) * 1000
+            w.defenseSlot = {
+                spell = p.spell,
+                untilTime = math.max(now + 500, p.requested + math.max(3000, duration)),
+            }
+            r:log(
+                'Major defense slot protected spell='
+                    .. p.spell
+                    .. ' remaining_ms='
+                    .. (w.defenseSlot.untilTime - now)
+            )
+        end
         w.pending = nil
         w.failures[p.spell] = 0
         w.retry[p.spell] = math.max(now + 500, p.requested + recast)
@@ -410,8 +446,9 @@ function M.mitigate(r, hard)
     -- Near-death avoidance must precede sustained mitigation and may replace
     -- a failing major defense. A small fight can also overwhelm healing,
     -- and starting another sustained disc costs a pulse.
-    if hard and hp <= 25 and w.pending and w.pending.spell == r:get({}, 'defenseac') then
-        -- The AC confirmation grace must not hold a ready emergency defense.
+    if hard and hp <= 25 and w.pending and w.pending.spell ~= r:get({}, 'missall') then
+        -- Confirmation of AC, major mitigation or an offensive action must
+        -- not hold a ready near-death avoidance ability.
         local pending = w.pending
         w.pending = nil
         if disc('missall', 25, true, true) then
@@ -1115,6 +1152,9 @@ function M.tick(r)
     end
     if #list == 0 then
         M.stopCampReturn(r)
+        if not yes(TLO.Me.Combat()) then
+            w.defenseSlot = nil
+        end
         if w.firstHostile then
             r:log('Engagement ended')
             w.firstHostile = nil
