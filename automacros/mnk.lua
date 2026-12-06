@@ -95,6 +95,18 @@ end
 local function clamp(v, low, high)
     return math.max(low, math.min(high, v))
 end
+local function pullRadius(r)
+    return clamp(cfg(r, 'PullRadius') or 350, 50, 1000)
+end
+local function pullTravelLimit(r)
+    return pullRadius(r) + 50
+end
+local function pullTravelRemaining(r, s)
+    local spent = (s.phase == 'outbound' or s.phase == 'awaitAggro' or s.phase == 'reacquire')
+            and (s.tripTravelDistance or 0)
+        or 0
+    return math.max(0, pullTravelLimit(r) - spent)
+end
 local function command(r, line)
     r:command({}, line)
 end
@@ -336,6 +348,8 @@ local function reset(r, s, message)
     s.campPickupFor = nil
     s.pullLevitation = nil
     s.nextLevitationAttempt = nil
+    s.tripTravelDistance = nil
+    s.tripTravelPos = nil
     if message then
         status(r, s, message)
     end
@@ -767,7 +781,7 @@ local function candidateReason(r, s, id)
     if math.abs(p.z - s.camp.z) > cfg(r, 'PullZRadius') then
         return 'vertical range'
     end
-    if horizontalDistance(p, s.camp) > cfg(r, 'PullRadius') then
+    if horizontalDistance(p, s.camp) > pullRadius(r) then
         return 'camp range'
     end
     -- NPC HP is not always populated before targeting. Type/Dead, rather
@@ -866,7 +880,7 @@ end
 -- Enumerate loaded spawns directly, rather than depending on NearestSpawn's
 -- 3D radius / ordering. Filter horizontal camp radius and Z independently.
 local function scanIds(r, s)
-    local radius = clamp(cfg(r, 'PullRadius'), 50, 10000)
+    local radius = pullRadius(r)
     local ids = {}
     if type(mq.getFilteredSpawns) == 'function' then
         local cx, cy = s.camp.x, s.camp.y
@@ -950,8 +964,10 @@ local function sideStepPull(r, s, blocker, standoff)
         local loc = string.format('loc %.3f %.3f %.3f', dest.y, dest.x, dest.z)
         local path = num(TLO.Navigation.PathLength(loc)())
         if
-            not pullRouteBlocker(r, s, p, dest, standoff)
+            horizontalDistance(dest, s.camp) <= pullTravelLimit(r)
+            and not pullRouteBlocker(r, s, p, dest, standoff)
             and path > 0
+            and path <= pullTravelRemaining(r, s)
             and path <= horizontalDistance(p, dest) + 10
             and startNav(r, s, loc, 5, false)
         then
@@ -1012,10 +1028,11 @@ local function selectTarget(r, s, method)
             -- Travel distance decides the order, as a mob that is close in a
             -- straight line can be a long walk behind terrain. One that can
             -- be tagged from here needs no walk at all.
-            path = canTag(r, id, method) and dist or num(TLO.Navigation.PathLength('id ' .. id)())
+            local taggable = canTag(r, id, method)
+            path = taggable and dist or num(TLO.Navigation.PathLength('id ' .. id)())
             if path <= 0 then
                 reason = 'no nav path'
-            elseif path > maxPullPath then
+            elseif path > maxPullPath or (not taggable and path > pullTravelRemaining(r, s)) then
                 reason = 'path too long'
             end
         end
@@ -2575,6 +2592,11 @@ function M.classvarsetup(r)
     for _, f in ipairs(settings) do
         r:call('loadini', 'General', f[1], f[2], tostring(f[3]))
     end
+    local radius = pullRadius(r)
+    if cfg(r, 'PullRadius') ~= radius then
+        r:set({}, 'PullRadius', radius)
+        r:call('setini', 'General', 'PullRadius', 'int', tostring(radius))
+    end
     local encoded = cfg(r, 'PullExcludeNames')
     if encoded == '__MIGRATE__' then
         local legacy =
@@ -2601,6 +2623,7 @@ function M.setupspells(r)
     end
 end
 function M.inichanges(r)
+    r:set({}, 'PullRadius', pullRadius(r))
     r:set({}, 'changetoini', 0)
     for _, f in ipairs(settings) do
         r:call('setini', 'General', f[1], f[2], tostring(cfg(r, f[1])))
@@ -2657,12 +2680,12 @@ function M.bind_pulloff(r)
 end
 function M.bind_pullradius(r, value)
     local n = tonumber(value)
-    if n and n == math.floor(n) and n >= 50 and n <= 10000 then
+    if n and n == math.floor(n) and n >= 50 and n <= 1000 then
         r:set({}, 'PullRadius', n)
         r:set({}, 'changetoini', 1)
         print('[AutoLua] Pull radius ' .. n)
     else
-        print('[AutoLua] Pull radius must be 50-10000')
+        print('[AutoLua] Pull radius must be 50-1000')
     end
 end
 function M.bind_pullstatus(r)
@@ -2848,6 +2871,25 @@ function M.pullSpeedReady(r, s, t)
     return true
 end
 
+local function retreatNow(r, s, reason, waitMobId)
+    local owned = s.navOwned
+    if num(TLO.Me.Casting.ID()) > 0 then
+        command(r, '/stopcast')
+    end
+    returnHome(r, s, reason, waitMobId)
+    s.pullLevitation = nil
+    s.sideDest = nil
+    if campDistance(s) > math.min(12, cfg(r, 'AutoCampRadius')) then
+        -- Replacing our own approach is allowed while Navigation.Active
+        -- still reflects the path whose stop command was just queued.
+        s.navOwned = owned and yes(TLO.Navigation.Active()) or false
+        s.nextNav = now() + 2000
+        if not startNav(r, s, campCommand(s), 8) then
+            status(r, s, 'Waiting for a navigable path back to camp')
+        end
+    end
+    return true
+end
 -- The first populated XTarget is the retreat trigger, even if spawn metadata
 -- or ability activation has not caught up. Request movement in this pulse.
 function M.retreatOnPullXTarget(r, s, hostile)
@@ -2862,23 +2904,32 @@ function M.retreatOnPullXTarget(r, s, hostile)
     then
         return false
     end
-    local owned = s.navOwned
-    if num(TLO.Me.Casting.ID()) > 0 then
-        command(r, '/stopcast')
+    return retreatNow(r, s, 'XTarget populated; immediate retreat', hostile[1])
+end
+
+function M.guardPullTravel(r, s)
+    local p = position(TLO.Me)
+    local pulling = s.phase == 'outbound' or s.phase == 'awaitAggro' or s.phase == 'reacquire'
+    if pulling and p and s.tripTravelPos then
+        s.tripTravelDistance = (s.tripTravelDistance or 0) + distance(p, s.tripTravelPos)
     end
-    returnHome(r, s, 'XTarget populated; immediate retreat', hostile[1])
-    s.pullLevitation = nil
-    s.sideDest = nil
-    if campDistance(s) > math.min(12, cfg(r, 'AutoCampRadius')) then
-        -- Replacing our own approach is allowed while Navigation.Active
-        -- still reflects the path whose stop command was just queued.
-        s.navOwned = owned and yes(TLO.Navigation.Active()) or false
-        s.nextNav = now() + 2000
-        if not startNav(r, s, campCommand(s), 8) then
-            status(r, s, 'Waiting for a navigable path back to camp')
-        end
+    -- Do not charge the trip for return movement or combat at camp.
+    s.tripTravelPos = p
+    if
+        s.camp
+        and cfg(r, 'ReturnToCamp') == 1
+        and pulling
+        and not s.feign
+        and not feigning()
+        and not yes(TLO.Me.Invis())
+        and (
+            (s.tripTravelDistance or 0) >= pullTravelLimit(r)
+            or horizontalDistance(p, s.camp) >= pullTravelLimit(r)
+        )
+    then
+        return retreatNow(r, s, 'Outbound travel budget (pull radius plus 50) reached')
     end
-    return true
+    return false
 end
 
 function M.classmainloop(r)
@@ -2913,7 +2964,7 @@ function M.classmainloop(r)
         M.pausereturntocamp(r)
     end
     local hostile, hate = hostiles()
-    if M.retreatOnPullXTarget(r, s, hostile) then
+    if M.retreatOnPullXTarget(r, s, hostile) or M.guardPullTravel(r, s) then
         return
     end
     Catalog.inventoryTick(r, 'mnk')
@@ -3657,6 +3708,8 @@ function M.classmainloop(r)
         return
     end
     s.phase = 'outbound'
+    s.tripTravelDistance = 0
+    s.tripTravelPos = position(TLO.Me)
     s.deadline = t + 45000
     s.tripDeadline = t + 120000
     s.action = nil

@@ -889,9 +889,22 @@ Living, targetable non-pet NPCs are filtered for special service classes,
 encounter locks, trap NPCs and optional literal name exclusions. The exclusion
 applies only to new pulls; hostile mobs at camp remain valid combat targets. Unknown or
 partial NPC HP does not disqualify a living pull candidate. Targets
-that need an approach must have an MQ2Nav path within 1000 units; this is
-not a user-adjustable setting. A visible mob that can be tagged immediately
-does not require a path to its location.
+that need an approach must have an MQ2Nav path no longer than the remaining
+outbound travel budget, with an additional absolute path cap of 1000 units.
+A visible mob that can be tagged immediately does not require a path to its
+location.
+
+Pull Radius is limited to **50-1000 units**; oversized saved values are reduced
+to 1000 on load. NPC selection remains inside that horizontal radius from camp.
+Each new pull trip has a **total outbound movement budget of radius plus 50**:
+a radius of 250 allows 300 movement units; 500 allows 550. All observed 3D
+movement counts, including zigzags, sideways LOS steps, elevation changes and
+backtracking. Switching targets or reacquiring a pull does not reset the budget.
+Returning home and fighting at camp do not consume it. The monk stops the
+outward route and starts returning in the same pulse when the budget is
+exhausted, even if it remains close to camp in a straight line. A secondary
+camp-distance boundary also prevents travel past radius plus 50. Sideways
+routes must fit both the remaining movement budget and that boundary.
 Selection chooses the nearest eligible NPC by distance from the puller.
 LOS breaks equal-distance ties; it never overrides a closer mob. If the nearest
 mob is visible and within 300 units (or the AA's range if shorter), the monk
@@ -1105,7 +1118,7 @@ automatic feign-death splitting or coordinated raid burn rotations.
 Commands:
 
 - `/autolua pullon` and `/autolua pulloff` enable/disable new pulls.
-- `/autolua pullradius 200` sets a radius from 50 to 10000 units.
+- `/autolua pullradius 200` sets a radius from 50 to 1000 units.
 - `/autolua pullstatus` displays the current state.
 - `/autolua camphere` re-anchors camp and `/autolua campoff` clears it.
 - `/autolua meleeoff` disables basic auto melee without enabling MQ2Melee.

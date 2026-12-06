@@ -215,7 +215,7 @@ return function(setup, mock, eq)
     )
     assert(not r.gui.fields.PullMinDistance, 'removed minimum has no GUI control')
     assert(not r.gui.fields.PullTimeout, 'removed activation timeout has no GUI control')
-    r.gui:queue('PullRadius', 10001)
+    r.gui:queue('PullRadius', 1001)
     r:pump()
     eq(r:get({}, 'PullRadius'), 250, 'invalid GUI pull radius rejected')
     assert(
@@ -1112,6 +1112,24 @@ return function(setup, mock, eq)
         value('Navigation.PathLength[id 103]', 350)
     end
     -- A carried cotton clicky must land levitation before the first tag.
+    -- A nearby mob behind a long hallway is skipped before leaving camp.
+    freshPull()
+    r:dispatch('pullradius', '250')
+    mob(103, 'a hidden hallway target', 300, 200, 5, false)
+    value('Navigation.PathLength[id 103]', 301)
+    before = #mock.commands
+    tick(r, 2000)
+    eq(r.monk.phase, 'idle', 'skip route longer than radius plus 50')
+    assert(r.monk.scanSummary:find('path too long=1', 1, true), 'report oversized hallway route')
+    assert(
+        not commandsSince(before, '/nav id 103 distance=270 lineofsight=on'),
+        'never begin oversized detour'
+    )
+    value('Navigation.PathLength[id 103]', 300)
+    tick(r, 2000)
+    eq(r.monk.phase, 'outbound', 'allow route exactly at travel budget')
+    eq(r.monk.tripTravelDistance, 0, 'new trip starts a fresh movement budget')
+
     freshPull()
     mob(103, 'a goblin scout', 400, 200, 5, true)
     value('FindItem[=Ball of Fluffy Cotton].ID', 1234)
