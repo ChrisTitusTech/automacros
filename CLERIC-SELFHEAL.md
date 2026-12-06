@@ -7,7 +7,7 @@ Arbitration aliases.
 
 ## Behavior
 
-Load `/loadcfg cleric-heal-aliases` on CharlieCleric and put `/selfheal` alone in an
+Load `/loadcfg cleric-heal-aliases` on your cleric and put `/selfheal` alone in an
 EQ social. Each press attempts the first ready ability below. Press again
 between heals if still in danger.
 
@@ -31,7 +31,7 @@ between heals if still in danger.
 
 The AA IDs are activation group IDs, not rank-specific spell IDs. Effects
 and healing amounts depend on the rank actually learned. All eight entries
-appear in CharlieCleric' saved learned-AA snapshot; that snapshot is level 109 and
+appear in the saved level-109 learned-AA snapshot; that snapshot is level 109 and
 is not proof of the character's current rank. Runtime checks remain the
 authority for ownership and readiness.
 

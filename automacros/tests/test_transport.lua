@@ -208,7 +208,12 @@ return function(setup, mock, eq)
             end
         end
     end
-    for name, class in pairs({ AlphaMonk = 'mnk', DeltaWarrior = 'war', CharlieCleric = 'clr', BravoBard = 'brd' }) do
+    for name, class in pairs({
+        AlphaMonk = 'mnk',
+        DeltaWarrior = 'war',
+        CharlieCleric = 'clr',
+        BravoBard = 'brd',
+    }) do
         local client = setup(class)
         client.character = name
         client.gui = G.new(client, class)

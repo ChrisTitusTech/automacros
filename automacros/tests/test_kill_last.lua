@@ -105,7 +105,11 @@ return function(setup, mock, eq)
     eq(clients.AlphaMonk:get({}, 'autotargetid'), 0, 'no local replacement while owner is pending')
     use('DeltaWarrior')
     clients.DeltaWarrior:pump()
-    eq(clients.DeltaWarrior.killTarget, 903, 'owner chooses eligible add, skips manual and distant NPCs')
+    eq(
+        clients.DeltaWarrior.killTarget,
+        903,
+        'owner chooses eligible add, skips manual and distant NPCs'
+    )
     local list = { { id = 901, hp = 5 }, { id = 902, hp = 60 }, { id = 903, hp = 40 } }
     for name, r in pairs(clients) do
         use(name)

@@ -1,22 +1,30 @@
-import configparser
 import os
 import re
 import tempfile
 import unittest
 from pathlib import Path
 
-from configure_monk_melee import install
+from configure_monk_melee import build, install, section_text
 
 ROOT = Path(__file__).resolve().parent
-PROFILE = ROOT / "alphamonk-mq2melee.ini"
 PLUGIN = Path(os.environ.get("MQ2MELEE_SOURCE",
                              ROOT.parents[1] / "plugins/MQ2Melee/MQ2Melee.cpp"))
 
 
 def rules():
-    cfg = configparser.ConfigParser(interpolation=None)
-    cfg.read(PROFILE)
-    return dict(cfg["MQ2Melee"])
+    # Synthetic learned inventory: exercise the generator without a personal INI.
+    disciplines = {
+        "fists": "Torrent of Fists Rk. III",
+        "heel": "Heel of Zagali Rk. II",
+        "precision": "Doomwalker's Precision Strike Rk. III",
+        "recovery": "Breather Rk. III",
+        "wind": "Seventh Wind Rk. II",
+        "breaths": "Eight Breaths Rk. III",
+    }
+    aas = {"Imitate Death", "Swift Tails' Chant"}
+    skills = {"Mend", "Flying Kick", "Feign Death"}
+    options, _ = build(disciplines, aas, skills)
+    return options
 
 
 def condition(rule):
@@ -159,7 +167,7 @@ class MonkMelee(unittest.TestCase):
             original = b"[MQ2Rez]\r\nAccept=0\r\n[MQ2Melee]\r\nplugin=0\r\n[Other]\r\nkey=value\r\n"
             path.write_bytes(original)
             path.chmod(0o600)
-            backup = install(path, PROFILE.read_text())
+            backup = install(path, section_text(self.opts))
             self.assertEqual(backup.read_bytes(), original)
             actual = path.read_bytes()
             self.assertIn(b"[MQ2Rez]\r\nAccept=0\r\n", actual)

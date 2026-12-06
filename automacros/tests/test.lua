@@ -1630,13 +1630,21 @@ do
     Obs.drop(testObs, 'travel:deltawarrior')
     Obs.drop(testObs, 'travel:alphamonk')
     Obs.ensure(testObs, 'quest:deltawarrior', 'DeltaWarrior', Obs.questQuery, 'DeltaWarrior', true)
-    publish('DeltaWarrior', Obs.questQuery, 'autolua-quests|DeltaWarrior|501:2:2:3|' .. (epoch + 3000))
+    publish(
+        'DeltaWarrior',
+        Obs.questQuery,
+        'autolua-quests|DeltaWarrior|501:2:2:3|' .. (epoch + 3000)
+    )
     eq(
         Obs.read(testObs, 'quest:deltawarrior')[3],
         '501:2:2:3',
         'quest snapshot validates character name across zones'
     )
-    publish('DeltaWarrior', Obs.questQuery, 'autolua-quests|WrongCharacter|501:2:2:3|' .. (epoch + 3000))
+    publish(
+        'DeltaWarrior',
+        Obs.questQuery,
+        'autolua-quests|WrongCharacter|501:2:2:3|' .. (epoch + 3000)
+    )
     eq(Obs.read(testObs, 'quest:deltawarrior'), nil, 'reject mismatched quest character identity')
     Obs.drop(testObs, 'quest:deltawarrior')
 end

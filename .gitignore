@@ -1,2 +1,5 @@
 __pycache__/
 *.pyc
+
+# Generated personal MQ2Melee exports belong in the local client config.
+*-mq2melee.ini

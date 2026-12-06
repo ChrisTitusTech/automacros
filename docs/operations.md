@@ -62,7 +62,7 @@ Pass the target Lua directory to `link-autolua.sh` for a custom build.
 If an old standalone installation is present, reconcile its changes and
 move it out of the Lua directory before linking; the helper never silently
 overwrites an unrelated file or directory. The previous overlay application
-instructions are available in Git at commit `b2dd96b3`. The historical patch
+instructions are available in Git history before the tracked-runtime migration. The historical patch
 files describe the evolution of the code and must not be replayed against
 the current source tree. Tests use mocked MQ data and do not operate on the
 game or real INIs. Running scripts still need a graceful reload to read
@@ -672,7 +672,7 @@ client update guard).
 
 MQ2Melee also has an independent `fieldarm` scheduler for combat. Set the
 following in the warrior's character INI (for example,
-`config/erollisi_DeltaWarrior.ini`), using the base name of the learned Field
+`config/SERVER_CHARACTER.ini`), using the base name of the learned Field
 discipline. The condition only permits casting when the short buff is
 absent; MQ2Melee already checks discipline readiness and endurance.
 
@@ -705,7 +705,7 @@ respected. Single-target mez prefers the highest learned cap;
 single-target slow prefers strength and area slow follows the newest
 learned spell line.
 
-BravoBard's live level-108 spellbook confirmed:
+The reference level-108 bard spellbook confirmed:
 
 - Slumber of Silisia Rk. II: book slot 335, cap 108, not gemmed
   (the original Lullaby of Silisia in gem 7 caps at 105).
@@ -1089,10 +1089,14 @@ open-source [RG Mercs pull module](https://github.com/DerpleDude/rgmercs/blob/a4
 and [casting utilities](https://github.com/DerpleDude/rgmercs/blob/a4b1ffc3f97a9c13a97510e4693b4d6ca6501b40/utils/casting.lua);
 AutoLua implements its own camp-specific state machine.
 
-## AlphaMonk standalone MQ2Melee profile
+## Optional standalone MQ2Melee generator
 
-`alphamonk-mq2melee.ini` configures MQ2Melee for the monk's verified learned
-discipline ranks, AAs and activated skills when AutoLua is not running.
+AutoLua does not require a character MQ2Melee profile. Monk, bard and warrior
+combat policies live in Lua; the monk disables MQ2Melee while AutoLua owns it.
+Personal client INIs and generated exports should remain outside this repo.
+
+For play without AutoLua, `configure_monk_melee.py` can generate a standalone
+monk profile from that character's learned-ability log.
 Native skills and Mend are enabled. Conditional combat and downtime rules
 handle the remaining abilities without the duplicate native discipline
 schedulers. Heavy damage is reserved for named or multiple nearby hostile
@@ -1107,15 +1111,15 @@ Custom sticking follows the target at its maximum melee range, capped at
 
 The profile does not change the existing rule that the monk AutoLua
 disables MQ2Melee while it owns the character. For standalone MQ2Melee,
-stop AutoLua while safe and use `/melee load` on AlphaMonk to reload the INI.
+stop AutoLua while safe and use `/melee load` on the monk to reload its client INI.
 To refresh the profile from a newer learned ability inventory, run from
 the repository root:
 
 ```bash
 python configure_monk_melee.py \
-  build/linux-x64/bin/release/Logs/automacros/auto_LUA_AlphaMonk.log \
-  --profile alphamonk-mq2melee.ini \
-  --install build/linux-x64/bin/release/config/erollisi_AlphaMonk.ini
+  /path/to/MacroQuest/Logs/automacros/auto_LUA_CHARACTER.log \
+  --profile /tmp/monk-mq2melee.ini \
+  --install /path/to/MacroQuest/config/SERVER_CHARACTER.ini
 python test_monk_melee.py
 ```
 
@@ -1134,7 +1138,7 @@ uses the next distinct learned Remedy, not another rank of the first. Native
 `/cast N` hotkeys stay stable. Lower levels retain
 compact setup. Reserved Divine/Promised and temporary buff gems take priority.
 
-For CharlieCleric' saved level-109 inventory, gems 1-9 are Ward of Assurance,
+For the saved level-109 reference inventory, gems 1-9 are Ward of Assurance,
 Merciful Remedy, Spiritual Remedy Rk. II, Undying Life, Sixteenth Serenity,
 Word of Greater Reformation Rk. II, Syllable of Mending, Fervid Renewal
 Rk. II, and Merciful Intervention. Check the actual gems after setup.
