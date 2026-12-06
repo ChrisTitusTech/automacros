@@ -990,6 +990,15 @@ local function crowdedTarget(id)
         TLO.SpawnCount(string.format('npc loc %.3f %.3f %.3f radius 45 zradius 25', p.x, p.y, z))()
     ) >= 3
 end
+-- Mezzed belongs to Target, not Spawn. An unselected NPC has no such
+-- member; recheck its actual target buff immediately before a yank.
+local function targetMezzed(id)
+    if num(TLO.Target.ID()) ~= id then
+        return false
+    end
+    local buff = TLO.Target.Mezzed
+    return buff ~= nil and num(buff.SpellID()) > 0
+end
 -- Only attempt a split from an already reachable ranged position. Never
 -- walk into a pack while waiting for its escape AA to become available.
 function M.canSplitPull(r, s, id)
@@ -1032,7 +1041,7 @@ function M.canSplitPull(r, s, id)
         and dist >= 60
         and dist <= range
         and yes(spawn(id).LineOfSight())
-        and num(spawn(id).Mezzed.SpellID()) == 0
+        and not targetMezzed(id)
 end
 function M.beginSplitPull(r, s)
     local id = s.pullId
@@ -1905,7 +1914,7 @@ local function campPickup(r, s, hostile, assist, t)
         command(r, '/squelch /target id ' .. id)
         return true
     end
-    if num(TLO.Target.Mezzed.SpellID()) > 0 then
+    if targetMezzed(id) then
         return false
     end
     -- A failed activation is retried once while the mob is still inbound.

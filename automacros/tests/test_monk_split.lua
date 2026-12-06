@@ -3,6 +3,16 @@ return function(setup, mock, eq)
     local Monk = require('automacros.mnk')
     local TLO = require('automacros.tlo').TLO
     local savedValues, savedScan = mock.values, mq.getFilteredSpawns
+    local savedSpawn = TLO.Spawn
+    TLO.Spawn = function(query)
+        local native = savedSpawn(query)
+        return setmetatable({}, {
+            __index = function(_, key)
+                assert(key ~= 'Mezzed', 'Spawn has no Mezzed member; use the confirmed Target')
+                return native[key]
+            end,
+        })
+    end
     local function set(k, v)
         mock.values[k] = tostring(v)
     end
@@ -150,9 +160,34 @@ return function(setup, mock, eq)
     set('Spawn[id 900].Distance3D', 201)
     eq(Monk.canSplitPull(r, s, 900), false, 'do not approach distant packs for split')
     set('Spawn[id 900].Distance3D', 150)
-    set('Spawn[id 900].Mezzed.SpellID', 55)
+    set('Target.Mezzed.SpellID', 55)
     eq(Monk.canSplitPull(r, s, 900), false, 'never yank a mezzed target')
-    set('Spawn[id 900].Mezzed.SpellID', 0)
+    set('Target.Mezzed.SpellID', 0)
+    set('Target.Mezzed.SpellID', 55)
+    set('Target.ID', 901)
+    eq(
+        Monk.canSplitPull(r, s, 900),
+        true,
+        'another target mez does not exclude unselected candidate'
+    )
+    local count = #mock.commands
+    eq(Monk.beginSplitPull(r, s), true, 'select candidate before checking its own mez')
+    eq(mock.commands[count + 1], '/squelch /target id 900', 'request candidate target first')
+    eq(#mock.commands, count + 1, 'never yank before target confirmation')
+    set('Target.ID', 900)
+    eq(Monk.beginSplitPull(r, s), false, 'confirmed mezzed target prevents yank')
+    set('Target.Mezzed.SpellID', 0)
+    local nativeTarget = TLO.Target
+    TLO.Target = setmetatable({}, {
+        __index = function(_, key)
+            if key == 'Mezzed' then
+                return nil
+            end
+            return nativeTarget[key]
+        end,
+    })
+    eq(Monk.canSplitPull(r, s, 900), true, 'missing target mez buff is handled safely')
+    TLO.Target = nativeTarget
     r:set({}, 'MonkAutoFD', 0)
     eq(Monk.canSplitPull(r, s, 900), false, 'respect emergency feign disable')
 
@@ -238,6 +273,7 @@ return function(setup, mock, eq)
     eq(s.feign.split, nil, 'unsafe failed feign can never resume split retag')
     assert(not seen(before, '/alt act 376'), 'no tag while split escape is failing')
 
+    TLO.Spawn = savedSpawn
     mock.values, mq.getFilteredSpawns = savedValues, savedScan
     print(
         'PASS controlled Moving Mountains / Imitate Death split, separation, hate reset, retag and failures'
