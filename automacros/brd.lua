@@ -1,5 +1,6 @@
 -- Maintained bard routines, originally ported from auto_BRD.mac.
 -- Native Lua functions, branches and loops with a shared MQ TLO adapter.
+local mq = require('mq')
 local tlo = require('automacros.tlo')
 local TLO, num, on, str, text = tlo.TLO, tlo.num, tlo.on, tlo.str, tlo.text
 local Bard = require('automacros.bard')
@@ -35,6 +36,11 @@ function M.classmainloop(r, ...)
         return
     end
     if Bard.defense(r) then
+        return
+    end
+    -- A puller request takes the next safe slot, ahead of camp return,
+    -- catalog upkeep and the normal song schedule. Survival stays first.
+    if mq.gettime() < (r.pullSeloUntil or 0) and Bard.selo(r) then
         return
     end
     if #list == 0 then

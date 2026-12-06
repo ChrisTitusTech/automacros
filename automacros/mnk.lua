@@ -2730,6 +2730,64 @@ function M.onstop(r)
     end
 end
 
+-- Requests use the authenticated group Actors mailbox. Missing delivery or
+-- an unavailable/out-of-range bard must not block the monk forever.
+function M.pullSpeedReady(r, s, t)
+    local selo = math.max(
+        num(TLO.Me.BuffDuration("=Selo's Accelerando").Raw()),
+        num(TLO.Me.BuffDuration("=Selo's Accelerato").Raw()),
+        num(TLO.Me.BuffDuration("=Selo's Sonata").Raw())
+    )
+    if selo >= 30000 then
+        s.seloWaitAt = nil
+        return true
+    end
+    for i = 1, math.min(5, num(TLO.Group.Members())) do
+        local e = TLO.Group.Member(i)
+        if
+            read(e.Class.ShortName()) == 'BRD'
+            and num(e.ID()) > 0
+            and not yes(e.Offline())
+            and not yes(e.OtherZone())
+        then
+            local peer = read(e.Name())
+            s.seloWaitAt = s.seloWaitAt or t
+            if t >= (s.nextSeloRequest or 0) then
+                s.nextSeloRequest = t + 5000
+                local sent = require('automacros.transport').send(
+                    r,
+                    peer,
+                    { kind = 'control', op = 'pullselo' },
+                    function(reply)
+                        r:logAction(
+                            'pull-selo-delivery',
+                            'Monk Selo request bard='
+                                .. tostring(peer)
+                                .. ' reply='
+                                .. (reply and reply.kind or 'unavailable')
+                        )
+                    end
+                )
+                r:logAction(
+                    'pull-selo-send',
+                    'Monk Selo request bard=' .. tostring(peer) .. ' sent=' .. tostring(sent)
+                )
+            end
+            if t - s.seloWaitAt < 15000 then
+                status(r, s, 'Waiting for requested bard Selo AA before pulling')
+                return false
+            end
+            r:logAction(
+                'pull-selo-timeout',
+                'Monk Selo refresh timed out; continuing pull while requests retry'
+            )
+            return true
+        end
+    end
+    s.seloWaitAt = nil
+    return true
+end
+
 function M.classmainloop(r)
     local s = state(r)
     local t = now()
@@ -3490,32 +3548,8 @@ function M.classmainloop(r)
         s.nextPull = t + 1000
         return
     end
-    local selo = math.max(
-        num(TLO.Me.BuffDuration("=Selo's Accelerando").Raw()),
-        num(TLO.Me.BuffDuration("=Selo's Accelerato").Raw()),
-        num(TLO.Me.BuffDuration("=Selo's Sonata").Raw())
-    )
-    if selo < 30000 then
-        for i = 1, math.min(5, num(TLO.Group.Members())) do
-            local e = TLO.Group.Member(i)
-            if
-                read(e.Class.ShortName()) == 'BRD'
-                and num(e.ID()) > 0
-                and not yes(e.Offline())
-                and not yes(e.OtherZone())
-            then
-                if t >= (s.nextSeloRequest or 0) then
-                    require('automacros.transport').send(
-                        r,
-                        read(e.Name()),
-                        { kind = 'control', op = 'pullselo' }
-                    )
-                    s.nextSeloRequest = t + 5000
-                end
-                status(r, s, 'Waiting for bard Selo refresh before pulling')
-                return
-            end
-        end
+    if not M.pullSpeedReady(r, s, t) then
+        return
     end
     s.phase = 'outbound'
     s.deadline = t + 45000

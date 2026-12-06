@@ -50,7 +50,7 @@ function M.selo(r)
     local now = mq.gettime()
     -- A puller waiting on Selo gets it now, not at the next song boundary.
     local pullRefresh = now < (r.pullSeloUntil or 0)
-    if now < (r.seloNext or 0) then
+    if now < (pullRefresh and (r.pullSeloNext or 0) or (r.seloNext or 0)) then
         return false
     end
     if read(TLO.Me.Invis()) == 'TRUE' or read(TLO.Me.State()) == 'FEIGN' then
@@ -82,6 +82,7 @@ function M.selo(r)
         and read(TLO.Me.AltAbilityReady(3704)()) ~= 'TRUE'
     then
         r.seloNext = now + 1000
+        r.pullSeloNext = now + 1000
         return false
     end
     if pullRefresh then
@@ -102,6 +103,7 @@ function M.selo(r)
         end
         if (tonumber(TLO.Me.Casting.ID()) or 0) > 0 then
             r.seloNext = now + 500
+            r.pullSeloNext = now + 500
             return false
         end
         r:set({}, 'castready', 0)
@@ -110,6 +112,7 @@ function M.selo(r)
     -- Bound failed attempts and allow the server time to populate the buff.
     r.pullSeloUntil = nil
     r.seloNext = now + 15000
+    r.pullSeloNext = now + 5000
     r.seloObserved = nil
     r:command({}, '/squelch /alt act 3704')
     r:log('Selo refresh requested remaining_ms=' .. remaining .. ' retry_ms=15000')

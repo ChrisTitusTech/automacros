@@ -46,6 +46,7 @@ local function control(r, p, sender)
     then
         r.pullSeloUntil = mq.gettime() + 10000
         r.seloNext = 0
+        r:logAction('pull-selo-request', 'Selo pull request received from ' .. sender)
         return true
     end
     local op, a = p.op, p.args

@@ -128,8 +128,23 @@ the instant AA during combat as well as downtime. Attempts are paced at
 feign death remain protected. The log records the observed buff name and
 duration after a successful observation.
 
+Before a pull, a monk with less than 30 seconds of Selo remaining requests
+**Selo's Sonata** from the group bard through the authenticated AutoLua Actors
+mailbox. The bard handles that request ahead of camp return, catalog upkeep
+and normal songs, while retaining emergency safety checks. A requested refresh
+can stand a resting bard and stop its held song, and bypasses the normal
+refresh timer even when the bard still has its own Selo buff. Requested AA
+attempts are spaced by at least five seconds. Both sides log request delivery.
+The monk retries requests every five seconds and waits for its actual buff,
+not merely an acknowledgement. After 15 seconds without the buff, it resumes
+pulling while continuing requests before subsequent pulls; an unavailable bard
+or failed delivery cannot leave it waiting indefinitely. Receiving a healthy
+Selo buff resets this wait for the next buff loss.
+
 The offline suite covers early buff disappearance, rank lookup fallback, combat
-refresh, and the inter-song casting boundary.
+refresh, the inter-song casting boundary, Actors request delivery, priority
+refresh with a healthy bard buff, duplicate request pacing and bounded monk waits.
+Gracefully reload both monk and bard after updating, only when safely idle.
 
 ## Bard combat readiness and song priorities
 
