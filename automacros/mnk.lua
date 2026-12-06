@@ -2848,6 +2848,39 @@ function M.pullSpeedReady(r, s, t)
     return true
 end
 
+-- The first populated XTarget is the retreat trigger, even if spawn metadata
+-- or ability activation has not caught up. Request movement in this pulse.
+function M.retreatOnPullXTarget(r, s, hostile)
+    if
+        not s.camp
+        or cfg(r, 'ReturnToCamp') ~= 1
+        or s.feign
+        or feigning()
+        or yes(TLO.Me.Invis())
+        or (s.phase ~= 'outbound' and s.phase ~= 'awaitAggro' and s.phase ~= 'reacquire')
+        or (#hostile == 0 and num(TLO.Me.XTarget()) == 0)
+    then
+        return false
+    end
+    local owned = s.navOwned
+    if num(TLO.Me.Casting.ID()) > 0 then
+        command(r, '/stopcast')
+    end
+    returnHome(r, s, 'XTarget populated; immediate retreat', hostile[1])
+    s.pullLevitation = nil
+    s.sideDest = nil
+    if campDistance(s) > math.min(12, cfg(r, 'AutoCampRadius')) then
+        -- Replacing our own approach is allowed while Navigation.Active
+        -- still reflects the path whose stop command was just queued.
+        s.navOwned = owned and yes(TLO.Navigation.Active()) or false
+        s.nextNav = now() + 2000
+        if not startNav(r, s, campCommand(s), 8) then
+            status(r, s, 'Waiting for a navigable path back to camp')
+        end
+    end
+    return true
+end
+
 function M.classmainloop(r)
     local s = state(r)
     local t = now()
@@ -2868,8 +2901,6 @@ function M.classmainloop(r)
         return
     end
     suspendMelee(r, s)
-    Catalog.inventoryTick(r, 'mnk')
-    observeAbility(r, s, t)
     if
         yes(TLO.Me.Zoning())
         or (s.camp and s.camp.zone ~= num(TLO.Zone.ID()))
@@ -2882,6 +2913,11 @@ function M.classmainloop(r)
         M.pausereturntocamp(r)
     end
     local hostile, hate = hostiles()
+    if M.retreatOnPullXTarget(r, s, hostile) then
+        return
+    end
+    Catalog.inventoryTick(r, 'mnk')
+    observeAbility(r, s, t)
     local assist = assistTarget(r)
     hate = aggroSnapshot(hate, assist)
     s.maxAggro = hate.max
@@ -3004,7 +3040,7 @@ function M.classmainloop(r)
     -- A return route is valid only while there is an actual encounter.
     -- CombatState and the current target's hate meter may lag a fade or
     -- leash. Preserve a real group fight and intentional safety returns.
-    if cfg(r, 'AutoPull') == 1 and #hostile == 0 and not assist then
+    if cfg(r, 'AutoPull') == 1 and #hostile == 0 and num(TLO.Me.XTarget()) == 0 and not assist then
         if s.phase == 'returning' and s.waitMobId and npc(s.waitMobId) then
             beginReacquire(r, s, s.waitMobId, 'Pull dropped off XTarget')
             return

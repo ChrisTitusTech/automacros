@@ -525,19 +525,21 @@ return function(setup, mock, eq)
     value('Me.PctAggro', 0)
     value('Me.TargetOfTarget.ID', 0)
 
-    -- Sparse hostile slot, then return to anchored coordinates.
+    -- Sparse hostile slot: issue camp navigation in the same pulse.
+    local home = 'loc 200.000 100.000 5.000'
+    value('Navigation.PathExists[' .. home .. ']', 'TRUE')
     value('Me.XTarget', 1)
     value('Me.XTarget[5].ID', 103)
     value('Me.XTarget[5].Type', 'NPC')
     value('Me.XTarget[5].TargetType', 'Auto Hater')
     value('Me.CombatState', 'ACTIVE')
-    tick(r)
-    eq(r.monk.phase, 'returning', 'aggro returns home')
-    local home = 'loc 200.000 100.000 5.000'
-    value('Navigation.PathExists[' .. home .. ']', 'TRUE')
     before = #mock.commands
     tick(r)
-    assert(commandsSince(before, '/nav ' .. home .. ' distance=8'), 'navigate back to exact camp')
+    eq(r.monk.phase, 'returning', 'aggro returns home')
+    assert(
+        commandsSince(before, '/nav ' .. home .. ' distance=8'),
+        'navigate back to exact camp immediately'
+    )
 
     -- The target vanishes during the return, with a stale combat state.
     -- Stop moving home and retag the same NPC before resuming.
@@ -564,11 +566,13 @@ return function(setup, mock, eq)
     eq(r.monk.phase, 'awaitAggro', 'wait for new XTarget evidence')
     value('Me.XTarget', 1)
     value('Me.XTarget[5].ID', 103)
-    tick(r)
-    eq(r.monk.phase, 'returning', 'return only once XTarget reappears')
     before = #mock.commands
     tick(r)
-    assert(commandsSince(before, '/nav ' .. home .. ' distance=8'), 'resume actual camp return')
+    eq(r.monk.phase, 'returning', 'return only once XTarget reappears')
+    assert(
+        commandsSince(before, '/nav ' .. home .. ' distance=8'),
+        'resume camp return in the same pulse'
+    )
 
     -- A confirmed Chokidai Fade during return must also stop the route,
     -- but do not hit it again until the fade ends.

@@ -908,6 +908,16 @@ and never exceeds the client-reported AA range. The monk targets the mob
 while approaching and, because Distant Strike is instant, tags on the move
 as soon as it is in range with clear LOS.
 
+During approach, tag confirmation, or reacquisition, the first populated
+XTarget triggers a return to camp before ability observation, survival
+selection, or further tagging. The monk interrupts an in-progress cast,
+releases owned attack/stick and outward navigation, and requests navigation
+to the saved camp in that same pulse. It does not wait for the pull AA's
+cooldown/cast confirmation or for spawn metadata to catch up with XTarget.
+An already active feign recovery is retained; normal emergency protections
+continue on subsequent return pulses. Navigation still requires a usable
+zone mesh and a path to camp.
+
 If **Ball of Fluffy Cotton** is carried, the monk applies **Nimbus of the
 Cloudwalker** before leaving camp to pull, provided it has no active levitation
 effect and the spell can stack. Existing levitation from any source suppresses
