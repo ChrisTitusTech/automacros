@@ -10,6 +10,7 @@ local Quests = require('automacros.quests')
 local tlo = require('automacros.tlo')
 local Cast = require('automacros.cast')
 local Coord = require('automacros.coordination')
+local Performance = require('automacros.performance')
 local TLO = tlo.TLO
 local R = {}
 R.__index = R
@@ -289,6 +290,7 @@ function R:pumpCombatControls()
     end
 end
 function R:waitCast(ms)
+    Performance.endMonitor(self)
     local function idle()
         return not Cast.busy()
     end
@@ -333,6 +335,7 @@ local startupPhases = {
 
 function R:call(name, ...)
     local key = name:lower()
+    local started, casts
     local f = assert(self.funcs[key], 'Missing routine ' .. name)
     if key == 'classmainloop' then
         -- Character select, loading and zoning: game data is not usable.
@@ -360,6 +363,9 @@ function R:call(name, ...)
         hp = tlo.str(TLO.Target.PctHPs())
         self.activeCast = { spell = tostring((...)), targetId = tonumber(TLO.Target.ID()) or 0 }
     end
+    if key == 'classmainloop' and TLO.Me.Class.ShortName() == 'CLR' then
+        started, casts = Performance.begin(self)
+    end
     local result
     if self.contained and key == 'classmainloop' then
         -- A failed pass must not end the script mid-fight; report and retry.
@@ -377,6 +383,9 @@ function R:call(name, ...)
         end
     else
         result = f(self, ...)
+    end
+    if started then
+        Performance.finish(self, started, casts)
     end
     if startup and key == 'classvarsetup' then
         self.gui.loaded = true

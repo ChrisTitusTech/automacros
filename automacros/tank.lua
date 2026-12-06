@@ -7,6 +7,7 @@ local read, num = tlo.str, tlo.number
 local Obs = require('automacros.observer')
 local Cast = require('automacros.cast')
 local Buffs = require('automacros.buffs')
+local Performance = require('automacros.performance')
 local M = {}
 local tankClass = { WAR = true, PAL = true, SHD = true }
 local function member(r, base)
@@ -562,6 +563,7 @@ function M.monitorWait(r, canPreempt)
     if now < (r.tankWaitNext or 0) then
         return false
     end
+    Performance.monitor(r, now)
     r.tankWaitNext = now + 200
     local id = tonumber(r:get({}, 'tankid')) or 0
     if id <= 0 or num(TLO.Me.XTarget(1).ID()) <= 0 then
