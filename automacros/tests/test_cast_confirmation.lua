@@ -5,7 +5,7 @@ return function(setup, mock, eq)
     mock.values = {}
     local r = setup('clr')
     r.tankMonitor = nil
-    local issued, startAt, endAt
+    local issued, startAt, endAt, pauseTarget
     r.command = function(_, _, line)
         mock.commands[#mock.commands + 1] = line
         if line == '/cast 2' then
@@ -15,7 +15,11 @@ return function(setup, mock, eq)
         end
         if line == '/afollow pause' then
             mock.values['AdvPath.Paused'] = 'TRUE'
-            mock.values['Me.SpellReady[Remedy]'] = 'FALSE'
+            if pauseTarget then
+                mock.values['Target.ID'] = tostring(pauseTarget)
+            else
+                mock.values['Me.SpellReady[Remedy]'] = 'FALSE'
+            end
         end
     end
     mq.delay = function(ms, predicate)
@@ -26,11 +30,13 @@ return function(setup, mock, eq)
     end
     local function reset(castTime, start, finish)
         issued, startAt, endAt = nil, start, finish
+        pauseTarget = nil
         mock.values = {
             ['Me.Class.ShortName'] = 'CLR',
             ['Me.Gem[Remedy]'] = '2',
             ['Me.SpellReady[Remedy]'] = 'TRUE',
             ['Me.Casting.ID'] = '0',
+            ['Target.ID'] = '123',
             ['Spell[Remedy].MyCastTime.Raw'] = castTime,
         }
     end
@@ -50,6 +56,17 @@ return function(setup, mock, eq)
     mock.values['AdvPath.Paused'] = 'FALSE'
     eq(Cast.cast(r, 'Remedy'), 'CAST_NOTREADY', 'readiness is rechecked after pausing travel')
     eq(issued, nil, 'no cast command after readiness was lost during travel pause')
+    reset('600', 20, 620)
+    mock.values['AdvPath.Following'] = 'TRUE'
+    mock.values['AdvPath.Paused'] = 'FALSE'
+    pauseTarget = 456
+    eq(Cast.cast(r, 'Remedy'), 'CAST_NOTARGET', 'target change during travel pause aborts heal')
+    eq(issued, nil, 'queued heal is never sent to the replacement target')
+    reset('600', 20)
+    eq(Cast.cast(r, 'Remedy'), 'CAST_UNKNOWN', 'a cast still active at timeout is not successful')
+    assert(mock.time >= issued + 5600, 'completion timeout remains bounded')
     mock.values, mock.time, mq.delay = saved, time, delay
-    print('PASS timed cast startup confirmation, instant casts and post-pause readiness race')
+    print(
+        'PASS timed cast confirmation, instant casts, timeout and post-pause readiness/target races'
+    )
 end

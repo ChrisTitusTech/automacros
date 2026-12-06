@@ -60,7 +60,7 @@ function M.stop(r)
 end
 
 -- Spell gems and protective AAs share completion and client-error handling.
-local function performCast(r, spell, command, ready)
+local function performCast(r, spell, command, ready, targetId)
     local c = state(r)
     if M.busy() then
         return 'CAST_DISTRACTED'
@@ -70,6 +70,9 @@ local function performCast(r, spell, command, ready)
     -- ready check. A gem already recovering cannot confirm this request.
     if not ready() then
         return 'CAST_NOTREADY'
+    end
+    if targetId > 0 and num(TLO.Target.ID()) ~= targetId then
+        return 'CAST_NOTARGET'
     end
     local castTime = tonumber(TLO.Spell(spell).MyCastTime.Raw())
         or tonumber(TLO.Spell(spell).CastTime.Raw())
@@ -114,6 +117,9 @@ local function performCast(r, spell, command, ready)
 end
 -- Pause the existing route while a cleric casts, then resume it.
 local function perform(r, spell, command, ready)
+    -- Keep the intended recipient across the movement wait as a scalar ID.
+    -- A manual retarget or disappearing spawn must not redirect this cast.
+    local targetId = num(TLO.Target.ID())
     local paused = tlo.str(TLO.Me.Class.ShortName()) == 'CLR'
         and tlo.yes(TLO.AdvPath.Following())
         and not tlo.yes(TLO.AdvPath.Paused())
@@ -124,7 +130,7 @@ local function perform(r, spell, command, ready)
             return not tlo.yes(TLO.Me.Moving())
         end)
     end
-    local ok, result = pcall(performCast, r, spell, command, ready)
+    local ok, result = pcall(performCast, r, spell, command, ready, targetId)
     if paused and tlo.yes(TLO.AdvPath.Following()) and tlo.yes(TLO.AdvPath.Paused()) then
         r:command({}, '/afollow unpause')
     end
