@@ -149,13 +149,12 @@ function M.checkaggro(r, ...)
         aggro()
         defensive()
     end
-    -- --Reaction Discs
-    if on(r:abilityReady(text(r:read(s, 'shieldhit')))) and num(TLO.Me.Endurance()) > 500 then
-        r:call('discnow', text(r:read(s, 'shieldhit')))
-    elseif
-        -- The leap lands in front of the target, beyond normal stick control.
-        -- Keep camp combat anchored; this optional movement is for camp-off use.
+    -- Battle Leap moves the tank; leave camp positioning in control.
+    if
         num(r:read(s, 'returntocamp')) ~= 1
+        and on(TLO.Me.Combat())
+        and on(TLO.Target.LineOfSight())
+        and num(TLO.Target.Mezzed.SpellID()) == 0
         and on(TLO.Me.AltAbilityReady('Battle Leap')())
         and not on(TLO.Me.Song('Battle Leap').ID())
         and num(TLO.Target.Distance()) < 50

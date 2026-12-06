@@ -3650,3 +3650,5 @@ require('automacros.tests.test_lifecycle')(setup, mock, eq)
 require('automacros.tests.test_runtime_guards')(setup, mock, eq)
 
 require('automacros.tests.test_camp_recovery')(setup, mock, eq)
+
+require('automacros.tests.test_warrior_offense')(setup, mock, eq)

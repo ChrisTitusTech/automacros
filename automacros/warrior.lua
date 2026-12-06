@@ -465,6 +465,105 @@ function M.mitigate(r, hard)
     end
     return false
 end
+-- One guarded offensive scheduler, after defense and confirmed engagement.
+-- Instant disciplines share the pending confirmation slot; AAs use their own
+-- readiness and retry pacing, so a defensive disc cannot starve all damage.
+function M.offense(r, targetId)
+    local distance, melee = num(TLO.Target.Distance3D()), num(TLO.Target.MaxRangeTo())
+    if
+        r:get({}, 'UseMelee') ~= 1
+        or not yes(TLO.Me.Combat())
+        or targetId <= 0
+        or num(TLO.Target.ID()) ~= targetId
+        or read(TLO.Target.Type()) ~= 'NPC'
+        or num(TLO.Target.PctHPs()) <= 0
+        or not yes(TLO.Me.Standing())
+        or yes(TLO.Me.Stunned())
+        or yes(TLO.Me.Invis())
+        or num(TLO.Me.Casting.ID()) > 0
+        or not yes(TLO.Target.LineOfSight())
+        or num(TLO.Target.Mezzed.SpellID()) > 0
+        or melee <= 0
+        or distance > melee
+    then
+        return
+    end
+    if yes(TLO.Me.AbilityReady('Kick')()) then
+        M.ability(r, 'Kick')
+    elseif yes(TLO.Me.AbilityReady('Bash')()) then
+        M.ability(r, 'Bash')
+    end
+    local function aa(name, targeted)
+        local id = num(TLO.Me.AltAbility(name).ID())
+        if id <= 0 or not yes(TLO.Me.AltAbilityReady(name)()) or not Buffs.aaAllowed(id) then
+            return false
+        end
+        if targeted then
+            local range = num(TLO.Me.AltAbility(name).Spell.MyRange())
+            if range <= 0 then
+                range = num(TLO.Me.AltAbility(name).Spell.Range())
+            end
+            if range <= 0 or distance > range then
+                return false
+            end
+        end
+        return action(r, 'offense-aa:' .. id, 5000, '/squelch /alt act ' .. id)
+    end
+    -- Group-target debuffs and attacks, never acquisition or forced movement.
+    aa('Gut Punch', true)
+    aa('Knee Strike', true)
+    if num(TLO.Me.PctHPs()) > 75 and num(TLO.Target.PctHPs()) > 20 then
+        aa('Spire of the Warlord', false)
+        if r.warriorHardEncounter then
+            local active = read(TLO.Me.ActiveDisc.Name())
+            if
+                not active:find('Onslaught', 1, true) and not active:find('Mighty Strike', 1, true)
+            then
+                aa("Wars Sheol's Heroic Blade", false)
+            end
+            aa('Rage of Rallos Zek', false)
+        end
+    end
+    if num(TLO.Me.PctEndurance()) <= 25 then
+        return
+    end
+    for _, key in ipairs({
+        'shieldhit',
+        'ref_SelfBuffSingle',
+        'ref_StrikeDisc',
+        'ref_AggroPet',
+        'aehitall',
+    }) do
+        local spell = r:get({}, key)
+        if
+            spell
+            and spell ~= 'NULL'
+            and M.ready(r, spell)
+            and num(TLO.Me.CombatAbility(spell)()) > 0
+        then
+            local range = num(TLO.Spell(spell).MyRange())
+            if range <= 0 then
+                range = num(TLO.Spell(spell).Range())
+            end
+            local allowed = (range <= 0 or distance <= range)
+                and (key ~= 'aehitall' or (num(TLO.Spell(spell).AERange()) <= 60 and M.safeAreaAggro(
+                    r,
+                    true
+                )))
+                and (
+                    key ~= 'ref_SelfBuffSingle'
+                    or (
+                        num(TLO.Me.Buff(spell).ID()) == 0
+                        and num(TLO.Me.Song(spell).ID()) == 0
+                        and Buffs.selfStacks(spell)
+                    )
+                )
+            if allowed and M.discipline(r, spell, false) == 'PENDING' then
+                return
+            end
+        end
+    end
+end
 function M.aa(r, id)
     if id and tonumber(id) and tonumber(id) > 0 then
         action(r, 'aa:' .. id, 1000, '/squelch /alt act ' .. id)
@@ -592,7 +691,7 @@ local function nearbyNPCs(r, radius)
     w.nearby = { id = id, radius = radius, ids = ids, untilTime = now + 500 }
     return ids
 end
-function M.safeAreaAggro(r)
+function M.safeAreaAggro(r, damaging)
     -- Area taunts remain useful on existing packs, but never acquire
     -- bystanders. Use a conservative 60-unit union around both centers.
     if (r.warriorHostileCount or 0) < 2 then
@@ -604,6 +703,9 @@ function M.safeAreaAggro(r)
     end
     for _, id in ipairs(ids) do
         if not (r.warriorXTIds and r.warriorXTIds[id]) then
+            return false
+        end
+        if damaging and num(TLO.Spawn('id ' .. id).Mezzed.SpellID()) > 0 then
             return false
         end
     end
@@ -736,13 +838,17 @@ local function pickup(r, chosen, threatOnly)
     if not needHate and not buildHate then
         return false
     end
+    local taunted = false
     if
         not outside
         and needHate
         and yes(TLO.Me.AbilityReady('Taunt')())
         and action(r, 'ability:Taunt', 1000, '/squelch /doability Taunt')
     then
-        return issued('Taunt')
+        taunted = issued('Taunt')
+        if threatOnly then
+            return true
+        end
     end
     -- A sleeping add must never receive damage or forced movement.
     if threatOnly and num(TLO.Target.Mezzed.SpellID()) > 0 then
@@ -753,6 +859,7 @@ local function pickup(r, chosen, threatOnly)
         or disc('taunt1')
         or disc('taunt2')
         or (needHate and aa('Ageless Enmity'))
+        or taunted
 end
 -- Camp recovery owns movement only while returning. Face the kill target
 -- and move relative to it, so returning never turns the tank's back on mobs.
@@ -1295,39 +1402,8 @@ function M.tick(r)
         action(r, 'face:' .. chosen.id, 500, '/face fast id ' .. chosen.id)
     end
     r:call('checkaggro')
-    if
-        combat
-        and assistAllowed
-        and campPursuit
-        and yes(TLO.Me.Standing())
-        and not yes(TLO.Me.Stunned())
-        and not yes(TLO.Me.Casting.ID())
-        and yes(TLO.Target.LineOfSight())
-        and num(TLO.Target.Mezzed.SpellID()) == 0
-        and num(TLO.Target.MaxRangeTo()) > 0
-        and num(TLO.Target.Distance3D()) <= num(TLO.Target.MaxRangeTo())
-    then
-        if yes(TLO.Me.AbilityReady('Kick')()) then
-            M.ability(r, 'Kick')
-        end
-        if num(TLO.Me.PctEndurance()) > 25 then
-            for _, key in ipairs({ 'ref_SelfBuffSingle', 'ref_StrikeDisc', 'ref_AggroPet' }) do
-                local spell = r:get({}, key)
-                if
-                    spell
-                    and spell ~= 'NULL'
-                    and M.ready(r, spell)
-                    and num(TLO.Me.CombatAbility(spell)()) > 0
-                    and (num(TLO.Spell(spell).MyRange()) <= 0 or num(TLO.Target.Distance3D()) <= num(
-                        TLO.Spell(spell).MyRange()
-                    ))
-                    and (key ~= 'ref_SelfBuffSingle' or Buffs.selfStacks(spell))
-                    and M.discipline(r, spell, false) == 'PENDING'
-                then
-                    break
-                end
-            end
-        end
+    if combat and assistAllowed and campPursuit then
+        M.offense(r, chosen.id)
     end
     r:call('sitcheck')
 end

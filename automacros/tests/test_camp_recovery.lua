@@ -289,6 +289,8 @@ return function(setup, mock, eq)
             ['Me.PctHPs'] = '100',
             ['Me.Endurance'] = '1000',
             ['Target.Distance'] = '40',
+            ['Me.Combat'] = 'TRUE',
+            ['Target.LineOfSight'] = 'TRUE',
             ['Me.AltAbilityReady[Battle Leap]'] = 'TRUE',
         }
         local requested = {}
