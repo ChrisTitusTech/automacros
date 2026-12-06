@@ -546,6 +546,9 @@ function M.offense(r, targetId)
                 range = num(TLO.Spell(spell).Range())
             end
             local allowed = (range <= 0 or distance <= range)
+                -- The Opportunistic/Precision Strike line is an execute;
+                -- readiness alone remains true above its target HP limit.
+                and (key ~= 'ref_StrikeDisc' or num(TLO.Target.PctHPs()) < 20)
                 and (key ~= 'aehitall' or (num(TLO.Spell(spell).AERange()) <= 60 and M.safeAreaAggro(
                     r,
                     true

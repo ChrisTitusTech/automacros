@@ -66,11 +66,20 @@ return function(setup, mock, eq)
     end
     r = fresh()
     disc(r, 'ref_StrikeDisc', 'Precision Strike', 10)
+    mock.values['Target.PctHPs'] = 19
     War.offense(r, 99)
     eq(#mock.commands, 0, 'weapon range does not override shorter ability range')
     mock.values['Target.Distance3D'] = 9
     War.offense(r, 99)
     eq(mock.commands[1], '/doability "Precision Strike"', 'strike usable at its own range')
+
+    for _, hp in ipairs({ 80, 20, 19 }) do
+        r = fresh()
+        disc(r, 'ref_StrikeDisc', 'Precision Strike', 20)
+        mock.values['Target.PctHPs'] = hp
+        War.offense(r, 99)
+        eq(#mock.commands, hp < 20 and 1 or 0, 'execute HP restriction at ' .. hp)
+    end
 
     r = fresh()
     disc(r, 'shieldhit', 'Shield Sunder', 20)
