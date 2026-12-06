@@ -97,7 +97,24 @@ return function(setup, mock, eq)
         mock.time = mock.time + (elapsed or 100)
         Monk.classmainloop(r)
     end
+    local function triggerFade(r)
+        local count, id, hate =
+            mock.values['Me.XTarget'],
+            mock.values['Me.XTarget[9].ID'],
+            mock.values['Me.XTarget[9].PctAggro']
+        set('Spawn[id 900].X', 240)
+        set('Spawn[id 900].Distance3D', 140)
+        set('Me.XTarget', 1)
+        set('Me.XTarget[9].ID', 900)
+        tick(r)
+        assert(r.monk.feign, 'movement and matching XTarget request Imitate Death')
+        mock.values['Me.XTarget'], mock.values['Me.XTarget[9].ID'], mock.values['Me.XTarget[9].PctAggro'] =
+            count, id, hate
+    end
     local function down(r)
+        if r.monk.splitPending then
+            triggerFade(r)
+        end
         set('Me.State', 'FEIGN')
         set('Me.Feigning', 'TRUE')
         set('Me.Standing', 'FALSE')
@@ -123,11 +140,20 @@ return function(setup, mock, eq)
     local before = #mock.commands
     eq(Monk.beginSplitPull(r, s), true, 'begin controlled split')
     eq(mock.commands[before + 1], '/alt act 797', 'yank first')
-    eq(mock.commands[before + 2], '/alt act 420', 'Imitate Death immediately follows yank')
-    eq(#mock.commands, before + 2, 'no confirmation wait between instant AAs')
+    eq(#mock.commands, before + 1, 'do not request Imitate Death with the yank')
+    eq(s.feign, nil, 'wait for actual pull movement before feigning')
     set('Me.XTarget', 1)
     set('Me.XTarget[9].ID', 900)
     set('Me.XTarget[9].PctAggro', 100)
+    tick(r)
+    eq(s.feign, nil, 'XTarget alone is insufficient while target is stationary')
+    eq(#mock.commands, before + 1, 'stationary XTarget does not trigger FD or normal retreat')
+    triggerFade(r)
+    eq(
+        mock.commands[#mock.commands],
+        '/alt act 420',
+        'fade after both movement and matching XTarget'
+    )
     down(r)
     isolate()
     before = #mock.commands
@@ -207,11 +233,13 @@ return function(setup, mock, eq)
 
     r, s = prepare()
     Monk.beginSplitPull(r, s)
+    triggerFade(r)
     before = #mock.commands
     tick(r, 1100)
     eq(s.feign, nil, 'unconfirmed Imitate Death does not claim successful escape')
+    eq(s.phase, 'returning', 'failed escape returns instead of retagging moved target')
     tick(r)
-    eq(s.phase, 'returning', 'failed escape does not retry the crowded tag')
+    eq(s.phase, 'idle', 'finish safe return when already at camp')
     assert(not seen(before, '/alt act 376'), 'no Distant Strike into unsplit pack')
 
     r, s = prepare()
@@ -221,8 +249,8 @@ return function(setup, mock, eq)
     before = #mock.commands
     tick(r)
     assert(
-        seen(before, '/alt act 797') and seen(before, '/alt act 420'),
-        'normal pull loop starts split sequence'
+        seen(before, '/alt act 797') and not seen(before, '/alt act 420'),
+        'normal pull loop starts Moving Mountains then waits for movement and XTarget'
     )
     r, s = prepare()
     s.phase = 'idle'
@@ -272,6 +300,36 @@ return function(setup, mock, eq)
     eq(s.feign.stage, 'escapeStand', 'damage while feigned invokes existing emergency escape')
     eq(s.feign.split, nil, 'unsafe failed feign can never resume split retag')
     assert(not seen(before, '/alt act 376'), 'no tag while split escape is failing')
+
+    r, s = prepare()
+    Monk.beginSplitPull(r, s)
+    set('Spawn[id 900].X', 240)
+    set('Spawn[id 900].Distance3D', 140)
+    before = #mock.commands
+    tick(r)
+    eq(s.feign, nil, 'movement alone is insufficient without the target on XTarget')
+    assert(not seen(before, '/alt act 420'), 'no early fade on movement alone')
+    tick(r, 3100)
+    eq(s.splitPending, nil, 'bound the movement/XTarget wait')
+    eq(s.phase, 'returning', 'missing confirmation aborts toward camp')
+    assert(not seen(before, '/alt act 420'), 'timeout does not blindly fade')
+
+    r, s = prepare()
+    Monk.beginSplitPull(r, s)
+    set('Spawn[id 900].X', 240)
+    set('Spawn[id 900].Distance3D', 140)
+    set('Spawn[id 901].ID', 901)
+    set('Spawn[id 901].Type', 'NPC')
+    set('Spawn[id 901].Targetable', 'TRUE')
+    set('Me.XTarget', 1)
+    set('Me.XTarget[9].ID', 901)
+    before = #mock.commands
+    tick(r)
+    eq(s.phase, 'returning', 'unrelated aggro aborts deliberate split wait')
+    assert(
+        not seen(before, '/alt act 420'),
+        'another mob on XTarget never confirms the split target'
+    )
 
     TLO.Spawn = savedSpawn
     mock.values, mq.getFilteredSpawns = savedValues, savedScan

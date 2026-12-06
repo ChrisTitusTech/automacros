@@ -1042,8 +1042,15 @@ walk into a distant pack to set up this split, and both **Monk combat and
 recovery abilities** and **Emergency feign death** must be enabled.
 
 For a split, the monk stops, confirms the selected target, then requests
-Moving Mountains immediately followed by Imitate Death in the same pulse.
-It confirms the actual feign pose and stays down until XTarget and hate clear.
+Moving Mountains. It waits until that same NPC appears on XTarget and has
+actually moved at least 3 units toward the monk's starting position before
+requesting Imitate Death. Neither a cooldown change, XTarget alone, nor
+movement alone triggers the fade. This intentional split wait is limited to
+three seconds; missing confirmation, unrelated aggro, immunity or unsafe
+health aborts toward camp. Ordinary pull XTargets still trigger immediate
+retreat. The original movement budget remains enforced during this wait.
+After requesting Imitate Death, it confirms the actual feign pose and stays
+down until XTarget and hate clear.
 Before standing, it also requires the same NPC to have moved at least 50 units
 from its original position, to remain within 60 units with LOS, and to be the
 only NPC within 45 horizontal / 25 vertical units of its new position. It

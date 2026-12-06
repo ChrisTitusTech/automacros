@@ -336,6 +336,7 @@ local function reset(r, s, message)
     s.waitMobId = nil
     s.pausedAt = nil
     s.feign = nil
+    s.splitPending = nil
     s.restOwned = nil
     s.nextRestCommand = nil
     s.pullTagAt = nil
@@ -1006,6 +1007,7 @@ function M.canSplitPull(r, s, id)
         cfg(r, 'MonkUseAbilities') ~= 1
         or cfg(r, 'MonkAutoFD') ~= 1
         or s.feign
+        or s.splitPending
         or s.abilityPending
         or now() < (s.nextFeign or 0)
         or now() < ((s.splitRetry or {})[id] or 0)
@@ -1061,33 +1063,29 @@ function M.beginSplitPull(r, s)
         command(r, '/squelch /target id ' .. id)
         return true
     end
-    local origin = position(spawn(id))
-    if not origin then
+    local origin, me = position(spawn(id)), position(TLO.Me)
+    if not origin or not me then
         return false
     end
     stopCombat(r, s)
     local moving = num(TLO.Me.AltAbility('Moving Mountains').ID())
-    local fade = num(TLO.Me.AltAbility('Imitate Death').ID())
     s.splitRetry = s.splitRetry or {}
     s.splitRetry[id] = now() + 60000
     s.fdRetry = s.fdRetry or {}
-    -- Both AAs are instant. Queue the escape directly after the yank,
-    -- without waiting for XTarget or activation/cooldown acknowledgement.
     command(r, '/alt act ' .. moving)
-    command(r, '/alt act ' .. fade)
-    s.feign = {
-        mode = 'pull',
-        stage = 'requested',
-        name = 'Imitate Death',
-        deadline = now() + math.max(1000, 3 * num(TLO.EverQuest.Ping())),
-        wasInvis = false,
-        clearInvis = true,
-        split = { id = id, origin = origin, deadline = now() + 10000 },
+    s.splitPending = {
+        id = id,
+        origin = origin,
+        monkOrigin = me,
+        initialDistance = distance(origin, me),
+        deadline = now() + 3000,
     }
     s.action = nil
     s.engageDeadline = nil
-    status(r, s, 'Split pull: Moving Mountains then Imitate Death')
-    r:log('Monk split request target=' .. id .. ' Moving Mountains -> Imitate Death')
+    status(r, s, 'Split pull: waiting for target movement and XTarget')
+    r:log(
+        'Monk split Moving Mountains requested target=' .. id .. '; awaiting movement and XTarget'
+    )
     return true
 end
 function M.splitSeparated(split)
@@ -2167,6 +2165,10 @@ local function handleFeign(r, s, hostile, hate, assist)
             s.feign = nil
             s.nextNav = 0
             r:log('Monk FD unconfirmed: ' .. p.name .. '; will try alternate if ready')
+            if p.split then
+                s.rejected[p.split.id] = t + 30000
+                returnHome(r, s, 'Split Imitate Death unconfirmed', hostile[1])
+            end
             if p.name == 'Imitate Death' and not p.wasInvis and yes(TLO.Me.Invis()) then
                 command(r, '/makemevisible')
             end
@@ -3047,6 +3049,7 @@ local function retreatNow(r, s, reason, waitMobId)
         command(r, '/stopcast')
     end
     returnHome(r, s, reason, waitMobId)
+    s.splitPending = nil
     s.pullLevitation = nil
     s.sideDest = nil
     if campDistance(s) > math.min(12, cfg(r, 'AutoCampRadius')) then
@@ -3058,6 +3061,67 @@ local function retreatNow(r, s, reason, waitMobId)
             status(r, s, 'Waiting for a navigable path back to camp')
         end
     end
+    return true
+end
+-- Only this bounded, intentional split wait precedes the normal immediate
+-- XTarget retreat. Both movement and the same NPC's XTarget are required.
+function M.awaitSplitMovement(r, s, hostile)
+    local p = s.splitPending
+    if not p then
+        return false
+    end
+    if M.guardPullTravel(r, s) then
+        return true
+    end
+    if not s.camp or cfg(r, 'ReturnToCamp') ~= 1 or feigning() or yes(TLO.Me.Invis()) then
+        s.splitPending = nil
+        return false
+    end
+    local listed = false
+    for _, id in ipairs(hostile) do
+        if id == p.id then
+            listed = true
+        end
+    end
+    local pos = position(spawn(p.id))
+    local moving = pos
+        and distance(pos, p.origin) >= 3
+        and distance(pos, p.monkOrigin) <= p.initialDistance - 3
+    local immune = (s.pullImmune or {})[tostring(read(spawn(p.id).CleanName())):lower()]
+    if
+        now() >= p.deadline
+        or not npc(p.id)
+        or immune
+        or cfg(r, 'AutoPull') ~= 1
+        or ((Health.percent() or 0) < cfg(r, 'PullMinHP') and not (listed and moving))
+        or (#hostile > 0 and not listed)
+        or not yes(TLO.Me.AltAbilityReady('Imitate Death')())
+    then
+        s.splitPending = nil
+        s.rejected[p.id] = now() + 30000
+        r:log(
+            'Monk split aborted before Imitate Death target='
+                .. p.id
+                .. '; movement/XTarget not safely confirmed'
+        )
+        return retreatNow(r, s, 'Split movement/XTarget wait aborted', hostile[1])
+    end
+    if not listed or not moving then
+        return true
+    end
+    s.splitPending = nil
+    command(r, '/alt act ' .. num(TLO.Me.AltAbility('Imitate Death').ID()))
+    s.feign = {
+        mode = 'pull',
+        stage = 'requested',
+        name = 'Imitate Death',
+        deadline = now() + math.max(1000, 3 * num(TLO.EverQuest.Ping())),
+        wasInvis = false,
+        clearInvis = true,
+        split = { id = p.id, origin = p.origin, deadline = now() + 10000 },
+    }
+    status(r, s, 'Split pull: target moving on XTarget; using Imitate Death')
+    r:log('Monk split Imitate Death requested target=' .. p.id .. ' movement_and_xtarget=confirmed')
     return true
 end
 -- The first populated XTarget is the retreat trigger, even if spawn metadata
@@ -3134,6 +3198,9 @@ function M.classmainloop(r)
         M.pausereturntocamp(r)
     end
     local hostile, hate = hostiles()
+    if M.awaitSplitMovement(r, s, hostile) then
+        return
+    end
     if M.retreatOnPullXTarget(r, s, hostile) or M.guardPullTravel(r, s) then
         return
     end
