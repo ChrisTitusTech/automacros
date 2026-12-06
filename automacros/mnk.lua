@@ -894,6 +894,75 @@ local function scanIds(r, s)
     end
     return ids, radius
 end
+-- Guard the next short leg, including NPCs excluded from pull selection.
+-- A rejected/hidden mob is still an obstacle on the way to another target.
+local function pullRouteBlocker(r, s, from, dest, standoff, approaching)
+    if not from or not dest then
+        return nil
+    end
+    if now() >= (s.nextRouteScan or 0) then
+        s.routeIds = scanIds(r, s)
+        s.nextRouteScan = now() + 500
+    end
+    local dx, dy = dest.x - from.x, dest.y - from.y
+    local length2 = dx * dx + dy * dy
+    for _, id in ipairs(s.routeIds or {}) do
+        local p = position(spawn(id))
+        if p and npc(id) and math.abs(p.z - from.z) <= 25 then
+            local current = horizontalDistance(from, p)
+            local u = length2 > 0
+                    and clamp(((p.x - from.x) * dx + (p.y - from.y) * dy) / length2, 0, 1)
+                or 0
+            local closest = horizontalDistance(p, { x = from.x + u * dx, y = from.y + u * dy })
+            if
+                not (approaching and id == s.pullId and current > standoff)
+                and closest < math.min(standoff, current) - 1
+            then
+                return p
+            end
+        end
+    end
+end
+local function sideStepPull(r, s, blocker, standoff)
+    local p = position(TLO.Me)
+    if not p or not blocker or (s.sideAttempts or 0) >= 2 then
+        return false
+    end
+    local d = horizontalDistance(p, blocker)
+    if d < 1 then
+        return false
+    end
+    local ax, ay = (p.x - blocker.x) / d, (p.y - blocker.y) / d
+    -- Retain ownership while replacing our path; Navigation.Active can stay
+    -- true until the stop command is processed on the next game pulse.
+    if s.navOwned then
+        command(r, '/nav stop')
+    end
+    -- Try both tangents, with a small outward component. Check the whole
+    -- straight leg against every NPC, and reject mesh routes with a detour.
+    for _, side in ipairs({ 1, -1 }) do
+        local dest = {
+            x = p.x + ax * 20 - ay * 60 * side,
+            y = p.y + ay * 20 + ax * 60 * side,
+            z = p.z,
+        }
+        local loc = string.format('loc %.3f %.3f %.3f', dest.y, dest.x, dest.z)
+        local path = num(TLO.Navigation.PathLength(loc)())
+        if
+            not pullRouteBlocker(r, s, p, dest, standoff)
+            and path > 0
+            and path <= horizontalDistance(p, dest) + 10
+            and startNav(r, s, loc, 5, false)
+        then
+            s.sideAttempts = (s.sideAttempts or 0) + 1
+            s.sideDest = dest
+            s.approachProgressAt = now()
+            status(r, s, 'Moving sideways for a safe pull line of sight')
+            return true
+        end
+    end
+    return false
+end
 local function crowdedTarget(id)
     local p = position(spawn(id))
     if not p then
@@ -1012,6 +1081,10 @@ local function setPullTarget(r, s, id, path)
     s.pullId = id
     s.pullName = tostring(read(spawn(id).CleanName()))
     s.approachDistance = nil
+    s.sideAttempts = nil
+    s.sideDest = nil
+    s.routeIds = nil
+    s.nextRouteScan = nil
     s.approachProgressAt = now()
     s.deadline = now() + clamp(math.ceil((path or 0) / 15) * 1000 + 10000, 15000, 90000)
     s.pathLength = path
@@ -1061,6 +1134,46 @@ local function rejectCrowded(r, s)
         s.lostPulls[s.pullId] = { pos = p, expires = now() + 30000 }
     end
     reject(r, s, 'Unsafe crowded pull target')
+end
+function M.guardPullApproach(r, s, dist, standoff, t)
+    local p = position(TLO.Me)
+    local target = position(spawn(s.pullId))
+    if s.sideDest then
+        if pullRouteBlocker(r, s, p, s.sideDest, standoff) then
+            stopNav(r, s)
+            s.sideDest = nil
+            reject(r, s, 'Sideways pull route blocked by nearby NPC')
+            return true
+        end
+        if yes(TLO.Navigation.Active()) or t - (s.navStarted or t) <= 1000 then
+            return true
+        end
+        s.sideDest = nil
+    end
+    -- Look ahead beyond the safety radius so a pulse can stop the
+    -- direct approach before it reaches a nearby mob's standoff.
+    local leg = target
+    local length = horizontalDistance(p, target)
+    if p and target and length > standoff + 80 then
+        local fraction = (standoff + 80) / length
+        leg = {
+            x = p.x + (target.x - p.x) * fraction,
+            y = p.y + (target.y - p.y) * fraction,
+            z = p.z,
+        }
+    end
+    local blocker = pullRouteBlocker(r, s, p, leg, standoff, true)
+    if dist <= standoff and not yes(spawn(s.pullId).LineOfSight()) then
+        blocker = blocker or target
+    end
+    if blocker then
+        if not sideStepPull(r, s, blocker, standoff) then
+            stopNav(r, s)
+            reject(r, s, 'Pull target has blocked line of sight')
+        end
+        return true
+    end
+    return false
 end
 -- Losing the actual extended target is not a completed pull. Stop the
 -- return route at once and retain the same NPC, instead of running home
@@ -3150,7 +3263,7 @@ function M.classmainloop(r)
             return
         end
         local taggable = canTag(r, s.pullId, method)
-        if t >= (s.nextRescan or 0) then
+        if not s.sideDest and t >= (s.nextRescan or 0) then
             s.nextRescan = t + 1000
             local id, path = selectTarget(r, s, method)
             if id and id ~= s.pullId and num(spawn(id).Distance3D()) < dist then
@@ -3162,8 +3275,7 @@ function M.classmainloop(r)
         -- Give the closest mob a real LOS approach before skipping it, but
         -- never close inside the standoff on a mob that still cannot be seen.
         local standoff = clamp(cfg(r, 'PullBlockedStandoff') or 100, 50, 250)
-        if dist <= standoff and not yes(spawn(s.pullId).LineOfSight()) then
-            reject(r, s, 'Pull target has blocked line of sight')
+        if not taggable and M.guardPullApproach(r, s, dist, standoff, t) then
             return
         end
         if t >= (s.nextCrowdCheck or 0) then

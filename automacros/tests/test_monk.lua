@@ -419,6 +419,7 @@ return function(setup, mock, eq)
         'PASS monk NPC exclusion list migration, persistence, GUI edits and immediate pull filtering'
     )
     r:dispatch('pullradius', '350')
+    scannable = { 103, 104 } -- Selection-only exclusions are not route obstacles here.
     mob(103, 'a goblin scout', 440, 200, 5, false)
     mob(104, 'a goblin runner', 450, 200, 5, false)
     value('Navigation.PathExists[id 103]', 'TRUE')
@@ -1306,6 +1307,68 @@ return function(setup, mock, eq)
     assert(commandsSince(before, '/nav stop'), 'cancel blocked approach immediately')
     assert(not commandsSince(before, '/alt act 12345'), 'never hit blocked NPC')
     assert(r.monk.rejected[103] > mock.time, 'blocked NPC temporarily skipped')
+
+    -- Hidden nearby target: move on an outward tangent, retaining distance.
+    freshPull()
+    mob(103, 'a hidden scout', 450, 200, 5, false)
+    tick(r, 2000)
+    tick(r)
+    value('Navigation.Active', 'TRUE')
+    move(360, 200, 5)
+    mob(103, 'a hidden scout', 450, 200, 5, false)
+    local sideLoc = 'loc 140.000 340.000 5.000'
+    value('Navigation.PathExists[' .. sideLoc .. ']', 'TRUE')
+    value('Navigation.PathLength[' .. sideLoc .. ']', 64)
+    before = #mock.commands
+    tick(r)
+    eq(r.monk.phase, 'outbound', 'try sideways before rejecting hidden nearby mob')
+    assert(commandsSince(before, '/nav stop'), 'stop direct approach before moving sideways')
+    assert(commandsSince(before, '/nav ' .. sideLoc .. ' distance=5'), 'take outward tangent')
+    eq(r.monk.sideAttempts, 1, 'bounded sideways attempt recorded')
+    before = #mock.commands
+    tick(r, 500)
+    eq(r.monk.sideAttempts, 1, 'do not restart an active side route')
+    value('Spawn[id 103].LineOfSight', 'TRUE')
+    tick(r)
+    assert(commandsSince(before, '/nav stop'), 'LOS opening stops sideways movement')
+    assert(commandsSince(before, '/alt act 12345'), 'tag immediately when sideways LOS opens')
+    mock.values['Navigation.PathExists[' .. sideLoc .. ']'] = nil
+    mock.values['Navigation.PathLength[' .. sideLoc .. ']'] = nil
+
+    -- An NPC rejected for pulling still blocks the route to a farther target.
+    -- A second NPC blocks the first tangent, so use the opposite side.
+    freshPull()
+    mob(103, 'a distant scout', 450, 200, 5, false)
+    mob(104, 'a skipped nearby mob', 250, 200, 5, false)
+    mob(105, 'a side obstacle', 80, 140, 5, false)
+    scannable = { 103, 104, 105 }
+    r.monk.rejected[104] = mock.time + 60000
+    r.monk.rejected[105] = mock.time + 60000
+    local left = 'loc 140.000 80.000 5.000'
+    local right = 'loc 260.000 80.000 5.000'
+    for _, loc in ipairs({ left, right }) do
+        value('Navigation.PathExists[' .. loc .. ']', 'TRUE')
+        value('Navigation.PathLength[' .. loc .. ']', 64)
+    end
+    tick(r, 2000)
+    before = #mock.commands
+    tick(r)
+    eq(r.monk.pullId, 103, 'retain farther target while avoiding rejected nearby NPC')
+    assert(commandsSince(before, '/nav ' .. right .. ' distance=5'), 'choose unobstructed side')
+    assert(not commandsSince(before, '/nav ' .. left .. ' distance=5'), 'avoid mob on first side')
+    assert(
+        not commandsSince(before, '/nav id 103 distance=270 lineofsight=on'),
+        'never run through nearby mob'
+    )
+    -- Excessively indirect mesh routes must not be used as safe side routes.
+    value('Navigation.Active', 'FALSE')
+    value('Navigation.PathLength[' .. right .. ']', 500)
+    tick(r, 1100)
+    eq(r.monk.phase, 'returning', 'skip unsafe route rather than walk through nearby mob')
+    for _, loc in ipairs({ left, right }) do
+        mock.values['Navigation.PathExists[' .. loc .. ']'] = nil
+        mock.values['Navigation.PathLength[' .. loc .. ']'] = nil
+    end
 
     freshPull()
     mob(103, 'a goblin scout', 450, 200, 5, true)

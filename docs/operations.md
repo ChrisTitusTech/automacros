@@ -902,10 +902,16 @@ lineofsight=on`), so navigation halts at the first point in range with a
 clear line to the mob; AutoLua also checks real LOS on each pulse and stops
 to tag as soon as it opens. If the mob cannot be tagged where navigation
 stopped, one more leg closes to half the tag range, again with
-`lineofsight=on`, and no further. As a floor, a mob still not visible inside
-the **closest approach** setting (`PullBlockedStandoff`, default 100 units,
-50-250) is skipped. Crowd, path-failure and stalled-movement checks still
-apply.
+`lineofsight=off`, and no further. During approach, nearby NPCs also act as
+route obstacles, including mobs excluded from pull selection. If the route
+would close inside the **closest approach** setting (`PullBlockedStandoff`,
+default 100 units, 50-250), or the hidden target reaches that distance, the
+monk stops the direct approach and tries a short sideways step with an
+outward component to preserve distance. Both sides are checked against NPC
+positions and mesh path length; indirect paths are rejected. At most two
+sideways legs are allowed per target. The monk tags as soon as LOS opens,
+or skips the target when no safe side route remains. Crowd, path-failure
+and stalled-movement checks still apply.
 It resolves the actual AA ID, confirms its target and ability activation
 using Distant Strike's own casting/cooldown state, and retries from the same safe position until
 actual extended-target aggro is confirmed (internal safety limit: 5 seconds).
