@@ -916,7 +916,8 @@ function M.healqueue(r, ...)
     then
         r:set(s, 'nexthealspell', text(r:read(s, 'healnuke2')))
     elseif
-        on(TLO.Me.SpellReady(text(r:read(s, 'nukeheal1')))())
+        num(r:read(s, 'usemelee')) == 1
+        and on(TLO.Me.SpellReady(text(r:read(s, 'nukeheal1')))())
         and (num(TLO.Spawn('NPC los ' .. str(TLO.Me.XTarget(1).Name())).Distance()) < 150)
         and (num(TLO.Me.XTarget(1).PctHPs()) < 90)
         and (num(TLO.Me.XTarget(1).PctHPs()) > 10)
@@ -929,7 +930,8 @@ function M.healqueue(r, ...)
     then
         r:call('spellqueue', text(r:read(s, 'nukeheal1')), str(TLO.Me.XTarget(1).ID()))
     elseif
-        on(TLO.Me.SpellReady(text(r:read(s, 'nukeheal2')))())
+        num(r:read(s, 'usemelee')) == 1
+        and on(TLO.Me.SpellReady(text(r:read(s, 'nukeheal2')))())
         and (num(TLO.Spawn('NPC los ' .. str(TLO.Me.XTarget(1).Name())).Distance()) < 150)
         and (num(TLO.Me.XTarget(1).PctHPs()) < 90)
         and (num(TLO.Me.XTarget(1).PctHPs()) > 10)
@@ -1180,7 +1182,8 @@ function M.healxt(r, ...)
         then
             r:set(s, 'nexthealspell', text(r:read(s, 'healnuke2')))
         elseif
-            on(TLO.Me.SpellReady(text(r:read(s, 'nukeheal1')))())
+            num(r:read(s, 'usemelee')) == 1
+            and on(TLO.Me.SpellReady(text(r:read(s, 'nukeheal1')))())
             and (num(TLO.Spawn('NPC los ' .. str(TLO.Me.XTarget(1).Name())).Distance()) < 150)
             and (num(TLO.Me.XTarget(1).PctHPs()) < 90)
             and (num(TLO.Me.XTarget(1).PctHPs()) > 10)
@@ -1193,7 +1196,8 @@ function M.healxt(r, ...)
         then
             r:call('spellqueue', text(r:read(s, 'nukeheal1')), str(TLO.Me.XTarget(1).ID()))
         elseif
-            on(TLO.Me.SpellReady(text(r:read(s, 'nukeheal2')))())
+            num(r:read(s, 'usemelee')) == 1
+            and on(TLO.Me.SpellReady(text(r:read(s, 'nukeheal2')))())
             and (num(TLO.Spawn('NPC los ' .. str(TLO.Me.XTarget(1).Name())).Distance()) < 150)
             and (num(TLO.Me.XTarget(1).PctHPs()) < 90)
             and (num(TLO.Me.XTarget(1).PctHPs()) > 10)
