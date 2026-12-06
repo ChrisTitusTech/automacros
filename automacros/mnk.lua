@@ -82,7 +82,6 @@ local settings = {
     { 'PullMinTankEndurance', 'int', 30 },
     { 'PullExcludeNames', 'string', '__MIGRATE__' },
     { 'PullRequireNamedDefense', 'int', 1 },
-    { 'PullBlockedStandoff', 'int', 100 },
     { 'MonkUseAbilities', 'int', 1 },
     { 'MonkAutoFD', 'int', 1 },
     { 'MonkEmergencyFDHP', 'int', 50 },
@@ -3274,7 +3273,7 @@ function M.classmainloop(r)
         end
         -- Give the closest mob a real LOS approach before skipping it, but
         -- never close inside the standoff on a mob that still cannot be seen.
-        local standoff = clamp(cfg(r, 'PullBlockedStandoff') or 100, 50, 250)
+        local standoff = 50
         if not taggable and M.guardPullApproach(r, s, dist, standoff, t) then
             return
         end
