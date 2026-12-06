@@ -25,7 +25,7 @@ M.main = require('automacros.lifecycle').main
 
 function M.classmainloop(r, ...)
     Melee.guard(r)
-    if r.groupBuffScan and (Melee.inCombat() or on(TLO.Me.Moving()) or on(TLO.Me.Invis())) then
+    if r.groupBuffScan and (Melee.inCombat(r) or on(TLO.Me.Moving()) or on(TLO.Me.Invis())) then
         r.groupBuffScan = nil
     end
     local casts = r.counts.castRequests
@@ -80,10 +80,10 @@ function M.classmainloop(r, ...)
     then
         r:call('aggrocheck')
     end
-    if not on(TLO.Me.Casting.ID()) and (Melee.inCombat() or not on(TLO.Me.Invis())) then
+    if not on(TLO.Me.Casting.ID()) and (not on(TLO.Me.Invis()) or Melee.inCombat(r)) then
         r:call('healxt')
     end
-    if not on(TLO.Me.Casting.ID()) and (Melee.inCombat() or not on(TLO.Me.Invis())) then
+    if not on(TLO.Me.Casting.ID()) and (not on(TLO.Me.Invis()) or Melee.inCombat(r)) then
         r:call('healgroup')
     end
     if
@@ -98,25 +98,25 @@ function M.classmainloop(r, ...)
         r:call('medtime')
     end
     if
-        (num(TLO.Me.PctMana()) >= 30)
+        num(r:read(s, 'buffrecasttimer')) == 0
+        and (num(TLO.Me.PctMana()) >= 30)
         and (not on(TLO.Me.Casting.ID()))
-        and (not Melee.inCombat())
         and (not on(TLO.Me.Invis()))
         and not on(TLO.MoveTo.Moving())
         and not on(TLO.Group.Member(text(r:read(s, 'tankname'))).Hovering())
         and on(TLO.Group.Member(text(r:read(s, 'tankname'))).Type.NotEqual('Corpse')())
         and num(TLO.Group.Member(text(r:read(s, 'tankname'))).PctHPs()) >= 1
-        and num(r:read(s, 'buffrecasttimer')) == 0
+        and not Melee.inCombat(r)
     then
         r:call('buffcheck')
     end
     if
-        (num(TLO.Me.PctMana()) >= 30)
+        num(r:read(s, 'groupbufftimer')) == 0
+        and (num(TLO.Me.PctMana()) >= 30)
         and (not on(TLO.Me.Casting.ID()))
-        and (not Melee.inCombat())
         and (not on(TLO.Me.Invis()))
         and not on(TLO.MoveTo.Moving())
-        and num(r:read(s, 'groupbufftimer')) == 0
+        and not Melee.inCombat(r)
     then
         r:call('buffgroup')
     end
@@ -1017,7 +1017,7 @@ function M.healqueue(r, ...)
 end
 
 function M.buffgroup(r, ...)
-    if Tank.healingLock(r) or Melee.inCombat() or Cast.busy() then
+    if Tank.healingLock(r) or Melee.inCombat(r) or Cast.busy() then
         r.groupBuffScan = nil
         return
     end
@@ -1626,42 +1626,42 @@ function M.medtime(r, ...)
         on(TLO.Me.AltAbilityReady("Veturika's Perseverance")())
         and num(TLO.Me.PctMana()) <= 60
         and num(TLO.Select(str(TLO.Zone.ID()) .. ',344,345,202')()) == 0
-        and Melee.inCombat()
+        and Melee.inCombat(r)
     then
         Survival.activate(r, 798, 'mana-recovery')
     elseif
         on(TLO.Me.AltAbilityReady('Quiet Miracle')())
         and num(TLO.Me.PctMana()) <= 55
         and num(TLO.Select(str(TLO.Zone.ID()) .. ',344,345,202')()) == 0
-        and Melee.inCombat()
+        and Melee.inCombat(r)
     then
         r:call('aanow', '135', str(TLO.Me.ID()))
     end
     if
-        on(TLO.FindItem('Transvergence').ID())
+        num(TLO.Me.PctMana()) <= 50
+        and on(TLO.FindItem('Transvergence').ID())
         and num(TLO.FindItem('Transvergence').Timer()) == 0
-        and num(TLO.Me.PctMana()) <= 50
-        and Melee.inCombat()
+        and Melee.inCombat(r)
     then
         r:command(s, '/useitem "' .. str(TLO.FindItem('Transvergence')()) .. '"')
     end
     if
-        on(TLO.FindItem('Modulation').ID())
+        num(TLO.Me.PctMana()) <= 50
+        and on(TLO.FindItem('Modulation').ID())
         and num(TLO.FindItem('Modulation').Timer()) == 0
-        and num(TLO.Me.PctMana()) <= 50
-        and Melee.inCombat()
+        and Melee.inCombat(r)
     then
         r:command(s, '/useitem "' .. str(TLO.FindItem('Modulation')()) .. '"')
     end
     -- ---SIT Check
-    if r:get({}, 'UseMelee') == 1 and Melee.inCombat() then
+    if r:get({}, 'UseMelee') == 1 and Melee.inCombat(r) then
         r:set({}, 'enablesit', 0)
         return -- combat Yaulp belongs after healing; never sit on a sparse XTarget list
     end
     if
         (
             on(TLO.Me.Moving())
-            or Melee.inCombat()
+            or Melee.inCombat(r)
             or on(TLO.MoveTo.Moving())
             or on(TLO.Me.CombatState.Equal('COMBAT')())
             or on(TLO.Stick.Status.Equal('ON')())
@@ -1675,7 +1675,7 @@ function M.medtime(r, ...)
         on(TLO.Me.Standing())
         and not on(TLO.Me.Moving())
         and on(TLO.Stick.Status.Equal('OFF')())
-        and not Melee.inCombat()
+        and not Melee.inCombat(r)
         and not on(TLO.MoveTo.Moving())
         and not on(TLO.AdvPath.Following())
         and on(TLO.Me.CombatState.NotEqual('COMBAT')())
@@ -1693,7 +1693,7 @@ function M.medtime(r, ...)
         and on(TLO.Me.Sitting())
         and (
             on(TLO.Me.Moving())
-            or Melee.inCombat()
+            or Melee.inCombat(r)
             or on(TLO.MoveTo.Moving())
             or on(TLO.Me.CombatState.Equal('COMBAT')())
             or on(TLO.Stick.Status.Equal('ON')())
@@ -1715,7 +1715,7 @@ function M.medtime(r, ...)
         and not on(TLO.Me.Mount.ID())
         and on(TLO.Zone.Outdoor())
         and on(TLO.FindItem(text(r:read(s, 'mountitem'))).ID())
-        and not Melee.inCombat()
+        and not Melee.inCombat(r)
         and not on(TLO.MoveTo.Moving())
         and not on(TLO.AdvPath.Following())
         and on(TLO.Stick.Status.Equal('OFF')())
@@ -1727,7 +1727,7 @@ function M.medtime(r, ...)
     elseif
         num(r:read(s, 'usemelee')) ~= 1
         and num(r:read(s, 'enablesit')) == 0
-        and (Melee.inCombat() or on(TLO.Me.CombatState.Equal('DEBUFFED')()))
+        and (Melee.inCombat(r) or on(TLO.Me.CombatState.Equal('DEBUFFED')()))
         and on(TLO.Me.AltAbilityReady(489)())
         and (not on(TLO.Me.Mount.ID()))
         and (not on(TLO.Me.Buff(str(TLO.Me.AltAbility(489).Spell())).ID()))
@@ -1738,7 +1738,7 @@ function M.medtime(r, ...)
         num(r:read(s, 'usemelee')) ~= 1
         and num(r:read(s, 'enablesit')) == 0
         and (num(r:read(s, 'gomana')) == 0)
-        and (Melee.inCombat() or on(TLO.Me.CombatState.Equal('DEBUFFED')()))
+        and (Melee.inCombat(r) or on(TLO.Me.CombatState.Equal('DEBUFFED')()))
         and (not on(TLO.Me.Mount.ID()))
         and on(TLO.Me.SpellReady(text(r:read(s, 'yaulpspell')))())
         and (not on(TLO.Me.Buff(text(r:read(s, 'yaulpspell'))).ID()))

@@ -11,6 +11,7 @@ local tlo = require('automacros.tlo')
 local Cast = require('automacros.cast')
 local Coord = require('automacros.coordination')
 local Performance = require('automacros.performance')
+local Decision = require('automacros.decision')
 local TLO = tlo.TLO
 local R = {}
 R.__index = R
@@ -256,6 +257,7 @@ function R:define(s, name, typ, scope, initial)
     self:store(scope == 'local' and s or self.vars, name, typ, initial)
 end
 function R:wait(t, predicate)
+    Decision.clear(self)
     local ms = math.min(3600000, math.max(0, type(t) == 'number' and t or duration(t)))
     if predicate then
         mq.delay(ms, predicate)
@@ -290,6 +292,7 @@ function R:pumpCombatControls()
     end
 end
 function R:waitCast(ms)
+    Decision.clear(self)
     Performance.endMonitor(self)
     local function idle()
         return not Cast.busy()
@@ -320,6 +323,7 @@ function R:waitCast(ms)
     end
 end
 function R:set(s, name, value)
+    Decision.clear(self)
     local key = name:lower()
     local tab = s[key] and s or self.vars
     local entry = tab[key]
@@ -365,6 +369,7 @@ function R:call(name, ...)
     end
     if key == 'classmainloop' and TLO.Me.Class.ShortName() == 'CLR' then
         started, casts = Performance.begin(self)
+        Decision.begin(self)
     end
     local result
     if self.contained and key == 'classmainloop' then
@@ -385,6 +390,8 @@ function R:call(name, ...)
         result = f(self, ...)
     end
     if started then
+        self.decisionCache = nil
+        self.priorityDecision = nil
         Performance.finish(self, started, casts)
     end
     if startup and key == 'classvarsetup' then
@@ -611,6 +618,7 @@ function R:dispatch(name, ...)
 end
 
 function R:command(s, line)
+    Decision.clear(self)
     line = trim(line)
     if self.clericMelee then
         require('automacros.cleric_melee').beforeCommand(self, line)
@@ -684,6 +692,9 @@ function R:command(s, line)
             or action:match('^/doability%s')
             or action:match('^/useitem%s')
         then
+            if action:match('^/cast%s') then
+                Performance.healRequest(self)
+            end
             self.counts.castRequests = self.counts.castRequests + 1
             self:traceAction('request:' .. action, 'Action request=' .. action)
         end

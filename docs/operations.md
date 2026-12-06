@@ -1225,3 +1225,21 @@ or zone cannot update a newer request.
 
 After updating, gracefully reload the cleric only when safely idle, using
 **Reload AutoLua** or `/autolua stop` followed by `/lua run automacros`.
+
+Cleric combat, encounter and healing-lock scans reuse scalar results only
+within an uninterrupted decision slice. Every new pass, clock change, command,
+setting change or wait invalidates those results. TLO member chains are never
+stored in this cache.
+
+During casts, the tank monitor samples every 200 ms when stable, or every
+100 ms after observing tank HP at/below the heal threshold or a hard encounter.
+The cast completion poll remains 20 ms. Existing interruption safeguards for
+group heals, nearly completed heals and equally injured recipients still apply.
+
+A `CLR performance` log summary is emitted every 30 seconds. `quiet` measures
+class passes without a cast request; `action` measures passes requesting a cast.
+`pass_gap` is the time between class-pass starts, and `monitor_gap` measures
+sampling gaps within casts. `heal_request` measures priority tank HP sample
+to the selected heal command, excluding actual spell casting time. All are
+wall times, including frame-budget yields; they are not CPU measurements or
+the time since damage first occurred. Scan hit/miss counters show reuse.

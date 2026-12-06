@@ -8,6 +8,7 @@ local Obs = require('automacros.observer')
 local Cast = require('automacros.cast')
 local Buffs = require('automacros.buffs')
 local Performance = require('automacros.performance')
+local Decision = require('automacros.decision')
 local M = {}
 local tankClass = { WAR = true, PAL = true, SHD = true }
 local function member(r, base)
@@ -159,7 +160,7 @@ function M.update(r, s)
 end
 -- While a cast is in progress, sample tank HP and optionally preempt a long
 -- non-tank cast only if the tank is much worse off and an urgent heal is ready.
-local function hardEncounter(r)
+local function scanHardEncounter(r)
     if num(TLO.Me.XTarget()) >= 3 or Named.isNamed(TLO.Me.XTarget(1)) then
         return true
     end
@@ -171,12 +172,15 @@ local function hardEncounter(r)
     end
     return false
 end
+local function hardEncounter(r)
+    return Decision.read(r, 'hardEncounter', scanHardEncounter)
+end
 function M.hardEncounter(r)
     return hardEncounter(r)
 end
 -- Multiple named opponents are an emergency even before the tank drops.
 -- The bard separately identifies explicit mez immunity on these spawns.
-function M.namedCount()
+local function namedCount()
     local seen, count = {}, 0
     local party = { [num(TLO.Me.ID())] = true }
     for i = 1, math.min(5, num(TLO.Group.Members())) do
@@ -207,9 +211,12 @@ function M.namedCount()
     end
     return count
 end
+function M.namedCount(r)
+    return Decision.read(r, 'namedCount', namedCount)
+end
 -- Independent of tankHealHold: an expired cooldown wait is never permission
 -- to cast upkeep while a critical tank/group is still waiting for healing.
-function M.healingLock(r)
+local function healingLock(r)
     local combat = num(TLO.Me.XTarget()) > 0
         or num(TLO.Me.XTarget(1).ID()) > 0
         or read(TLO.Me.CombatState()) == 'COMBAT'
@@ -222,7 +229,7 @@ function M.healingLock(r)
             threshold = math.max(threshold, 95)
         end
         local critical = math.min(threshold, math.max(70, (r:get({}, 'bighealpoint') or 60) + 10))
-        if M.namedCount() >= 2 then
+        if M.namedCount(r) >= 2 then
             reason = 'multiple-named'
         elseif hp > 0 and hp <= critical then
             reason = 'critical-tank'
@@ -255,6 +262,9 @@ function M.healingLock(r)
         r:logAction('healing-lock', 'Cleric healing-only lock reason=' .. reason)
     end
     return reason ~= nil, reason
+end
+function M.healingLock(r)
+    return Decision.read(r, 'healingLock', healingLock)
 end
 -- Only direct or group healing may fill a locked pass. No ward/HoT,
 -- promised heal, damage spell, resurrection, or mana/Yaulp upkeep here.
@@ -597,6 +607,9 @@ function M.monitorWait(r, canPreempt)
     local cast = r.activeCast
     local hard = hardEncounter(r)
     local protection = cast and (cast.protection or cast.spell == r:get({}, 'DivineBuff'))
+    if hard or hp <= (r:get({}, 'healpoint') or 80) then
+        r.tankWaitNext = now + 100
+    end
     local limit = protection and math.max(r:get({}, 'healpoint') or 80, hard and 95 or 0)
         or (hard and 65 or 40)
     if
@@ -991,6 +1004,7 @@ function M.priorityHeal(r, s)
         return false
     end
     local base = TLO.Spawn('id ' .. id)
+    local sampledAt = mq.gettime()
     local hp, source, localHp, peerHp, age = tankHP(r, id)
     if hp <= 0 then
         return false
@@ -1102,7 +1116,9 @@ function M.priorityHeal(r, s)
                 return true
             end
             r:log('Priority tank heal tank=' .. name .. ' hp=' .. hp .. ' spell=' .. spell)
+            r.priorityDecision = { at = sampledAt, spell = spell, id = id }
             local result = r:call('spellqueue', spell, id)
+            r.priorityDecision = nil
             if result == 'CAST_SUCCESS' then
                 r.tankHealHold = nil
                 return true

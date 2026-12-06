@@ -9,6 +9,7 @@ local Tank = require('automacros.tank')
 local Buffs = require('automacros.buffs')
 local Cast = require('automacros.cast')
 local Catalog = require('automacros.ability_catalog')
+local Decision = require('automacros.decision')
 local M = {}
 local behind
 local function cmd(r, line)
@@ -129,7 +130,7 @@ local function configure(r)
 end
 -- Me.XTarget() counts occupied friendly and manual slots too. Combat
 -- gates must inspect slot roles/spawns rather than the occupied-slot count.
-function M.inCombat()
+local function inCombat()
     if yes(TLO.Me.Combat()) or read(TLO.Me.CombatState()) == 'COMBAT' then
         return true
     end
@@ -177,6 +178,9 @@ function M.inCombat()
         end
     end
     return false
+end
+function M.inCombat(r)
+    return Decision.read(r, 'combat', inCombat)
 end
 local function healthy(r, melee)
     if r:get({}, 'UseMelee') ~= 1 then
@@ -409,7 +413,7 @@ function M.guard(r)
     end
     if
         r:get({}, 'UseMelee') == 1
-        and M.inCombat()
+        and M.inCombat(r)
         and yes(TLO.Me.Sitting())
         and not yes(TLO.Me.Invis())
         and not yes(TLO.Me.Hovering())

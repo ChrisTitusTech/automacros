@@ -17,6 +17,7 @@ function M.begin(r)
             action = metric(),
             gap = metric(),
             monitor = metric(),
+            heal = metric(),
             hits = 0,
             misses = 0,
         }
@@ -40,6 +41,14 @@ end
 function M.endMonitor(r)
     if r.performance then
         r.performance.lastMonitor = nil
+    end
+end
+-- Time from a priority tank HP sample to its selected heal command.
+function M.healRequest(r)
+    local d, cast = r.priorityDecision, r.activeCast
+    if r.performance and d and cast and cast.spell == d.spell and cast.targetId == d.id then
+        add(r.performance.heal, mq.gettime() - d.at)
+        r.priorityDecision = nil
     end
 end
 local function describe(name, m)
@@ -66,6 +75,8 @@ function M.finish(r, started, casts)
                 .. describe('pass_gap', p.gap)
                 .. ' '
                 .. describe('monitor_gap', p.monitor)
+                .. ' '
+                .. describe('heal_request', p.heal)
                 .. ' scan_hits='
                 .. p.hits
                 .. ' scan_misses='

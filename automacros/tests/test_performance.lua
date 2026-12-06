@@ -22,6 +22,16 @@ return function(_, mock, eq)
     Performance.endMonitor(r)
     Performance.monitor(r, mock.time + 5000)
     eq(r.performance.monitor.count, 1, 'time between casts is not a monitor gap')
+    r.priorityDecision = { at = mock.time, spell = 'Remedy', id = 123 }
+    r.activeCast = { spell = 'Other', targetId = 123 }
+    Performance.healRequest(r)
+    eq(r.performance.heal.count, 0, 'unrelated casts do not count as priority heal requests')
+    r.activeCast.spell = 'Remedy'
+    mock.time = mock.time + 50
+    Performance.healRequest(r)
+    eq(r.performance.heal.total, 50, 'priority HP sample to heal command measured')
+    Performance.healRequest(r)
+    eq(r.performance.heal.count, 1, 'one measurement per selected heal')
     mock.time = saved + 30001
     at, casts = Performance.begin(r)
     Performance.finish(r, at, casts)
