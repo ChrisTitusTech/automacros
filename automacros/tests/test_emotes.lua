@@ -216,6 +216,73 @@ return function(_, mock, eq)
     before = #mock.commands
     Emotes.tick(duck)
     eq(count('/nav stop', before), 1, 'duck action cancels restarted navigation')
+    -- Replay the live monk sequence: first knee succeeds, the second is
+    -- cancelled by the phase-change line in the same event drain as its prompt.
+    local monk = R.new({}, {}, 'Dantea')
+    local messages = {}
+    monk.log = function(_, message)
+        messages[#messages + 1] = message
+    end
+    Emotes.register(monk)
+    mock.values = { ['Zone.ID'] = '113', ['Me.Ducking'] = 'FALSE' }
+    local cmd, drain = mq.cmd, mq.doevents
+    mq.cmd = function(command)
+        cmd(command)
+        if command == '/keypress DUCK' then
+            mock.values['Me.Ducking'] = mock.values['Me.Ducking'] == 'TRUE' and 'FALSE' or 'TRUE'
+        elseif command == '/stand' then
+            mock.values['Me.Ducking'] = 'FALSE'
+        end
+    end
+    local prompt = 'The ice encrusted Avatar of War shouts that Dantea must bend the knee!'
+    local success = 'The Avatar of War nods, accepting the subservience of those that gave it.'
+    local phase = 'The Avatar of War changes the rules and chooses a new field of battle!'
+    local pending = {}
+    mq.doevents = function(...)
+        local allowed = {}
+        for _, name in ipairs({ ... }) do
+            allowed[name] = true
+        end
+        local remaining = {}
+        for _, event in ipairs(pending) do
+            local name = prefix .. event[1]
+            if allowed[name] then
+                mock.events[name].cb(event[2], event[3])
+            else
+                remaining[#remaining + 1] = event
+            end
+        end
+        pending = remaining
+    end
+    pending = { { 'prompt', prompt, 'Dantea' } }
+    Emotes.poll(monk)
+    eq(mock.values['Me.Ducking'], 'TRUE', 'first monk knee ducks')
+    mock.time = mock.time + 10000
+    pending = { { 'success', success } }
+    Emotes.poll(monk)
+    eq(monk.emote, nil, 'first monk knee releases on success')
+    eq(mock.values['Me.Ducking'], 'FALSE', 'first monk knee stands')
+    mock.time = mock.time + 35000
+    pending = { { 'prompt', prompt, 'Dantea' }, { 'cancel', phase } }
+    Emotes.poll(monk)
+    eq(#pending, 0, 'filtered drain includes cancellation events')
+    eq(monk.emote, nil, 'phase transition cancels second knee')
+    eq(mock.values['Me.Ducking'], 'FALSE', 'phase cancellation stands monk')
+    assert(
+        messages[#messages]:find('result=cancelled', 1, true),
+        'cancellation is distinct from success'
+    )
+    before = #mock.commands
+    for i = 1, 5 do
+        mock.time = mock.time + 100
+        eq(Emotes.poll(monk), false, 'later pulses leave cancelled action inactive')
+    end
+    eq(count('/keypress DUCK', before), 0, 'cancelled action never ducks again')
+    pending = { { 'cancel', phase } }
+    mock.time = mock.time + 100
+    Emotes.poll(monk)
+    eq(#mock.commands, before, 'unmatched phase change leaves manual posture alone')
+    mq.cmd, mq.doevents = cmd, drain
     mock.values, mock.time, mock.events = saved, time, events
     print(
         'PASS mission emote identity, sustained duck, action lock, result matching and wait preemption'

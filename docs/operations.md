@@ -1383,7 +1383,10 @@ then ducks. The hold blocks subsequent AutoLua game actions, including actions
 from routines that resume after a wait. Other characters continue their normal
 healing, combat and warrior add-threat pickup.
 
-The character remains ducked until the Avatar's acceptance emote. There is no
+The character remains ducked until the Avatar's acceptance emote or the explicit
+phase-change announcement ('changes the rules and chooses a new field of
+battle'). The latter cancels the knee requirement and stands the character;
+the log records `result=cancelled`, not success. There is no
 fixed stand timer. An unresolved prompt warns after 20 seconds and stays held.
 A punishment for this character marks the attempt failed and keeps the hold,
 even if a later acceptance message applies to others. Death, zoning or shutdown
@@ -1410,9 +1413,12 @@ success and requires investigation before another attempt.
 
 Add a rule to `automacros/emote_rules.lua` with a unique alphanumeric/underscore
 `id`, a MacroQuest `prompt` pattern and an `action` table. Optional `success`
-and `failure` patterns resolve the active rule. The first prompt capture is the
+and `failure` patterns resolve the active rule. An optional `cancel` pattern
+ends an interrupted mechanic (for example a phase transition) with
+`finish(..., 'cancelled')`, independently of success or failure. The first prompt capture is the
 character name by default. Override `applies(r, line, ...)`,
-`successMatches(r, line, ...)` or `failureMatches(r, line, ...)` for other formats
+`successMatches(r, line, ...)`, `failureMatches(r, line, ...)` or
+`cancelMatches(r, line, ...)` for other formats
 or zone restrictions. Success defaults to a shared acknowledgement; failure
 defaults to the named character. Scope encounter-specific rules to their zone
 when the same text can occur elsewhere.
@@ -1454,7 +1460,7 @@ action = {
 },
 ```
 
-`finish` also runs for manual release, death/zone reset and shutdown; cleanup
+`finish` also runs for cancellation, manual release, death/zone reset and shutdown; cleanup
 must respect the reason (for example, do not stand a dead character). Action
 errors hold control and mark failure instead of ending AutoLua. Failed success
 cleanup also keeps control until recovery. A manual release overrides the hold

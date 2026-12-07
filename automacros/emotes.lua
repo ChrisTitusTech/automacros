@@ -33,7 +33,7 @@ function M.clear(r, reason)
         return
     end
     local cleaned = invoke(r, s, 'finish', reason)
-    if not cleaned and reason == 'success' then
+    if not cleaned and (reason == 'success' or reason == 'cancelled') then
         return -- Failed cleanup requires explicit recovery; never report success.
     end
     r:log('Mission emote end id=' .. s.id .. ' result=' .. reason)
@@ -157,6 +157,16 @@ function M.register(r, rules)
                 and (not rule.successMatches or rule.successMatches(r, line, ...))
             then
                 M.clear(r, 'success')
+            end
+        end)
+        event('cancel', rule.cancel, function(line, ...)
+            if
+                r.emote
+                and r.emote.id == rule.id
+                and (not rule.cancelMatches or rule.cancelMatches(r, line, ...))
+            then
+                r:log('Mission emote cancelled id=' .. rule.id .. ' line=' .. line)
+                M.clear(r, 'cancelled')
             end
         end)
         event('failure', rule.failure, function(line, ...)

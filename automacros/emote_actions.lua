@@ -41,7 +41,10 @@ M.duck = {
         end
     end,
     finish = function(r, s, reason)
-        if (reason == 'success' or reason == 'manual release') and tlo.on(TLO.Me.Ducking()) then
+        if
+            (reason == 'success' or reason == 'cancelled' or reason == 'manual release')
+            and tlo.on(TLO.Me.Ducking())
+        then
             s:command('/stand')
         end
     end,
