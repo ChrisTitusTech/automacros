@@ -1293,6 +1293,12 @@ These aliases assume the fixed gem layout above; do not use with other spell
 sets or on other classes. Loading does not activate any heals. To remove an
 alias, use `/alias /qheal delete` (and likewise for the other names).
 
+Eleventh-Hour line heals (including Eighteenth Rejuvenation and all ranks)
+are selected only for living targets at 45% HP or below. The 25% threshold
+in the tooltip controls the full-heal amount, not cast eligibility. AutoLua
+rechecks HP immediately before casting and selects another ready heal when
+the target is above the limit, even if configured patch-heal points are higher.
+
 ## Cleric upkeep scheduling
 
 Group-buff inspection checks one recipient at a time across main-loop passes.

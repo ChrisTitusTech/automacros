@@ -796,6 +796,7 @@ function M.healqueue(r, ...)
     -- =====Determine which heal to use
     if
         on(TLO.Me.SpellReady(text(r:read(s, 'patchheal2')))())
+        and Cast.eligible(r:get(s, 'patchheal2'), r:get(s, 'nextid'))
         and (num(TLO.Spawn('id ' .. text(r:read(s, 'nextid'))).PctHPs()) <= num(
             r:read(s, 'patchheal2point')
         ))
@@ -843,6 +844,7 @@ function M.healqueue(r, ...)
         r:call('itemnow', text(r:read(s, 'epicshield')))
     elseif
         on(TLO.Me.SpellReady(text(r:read(s, 'patchheal')))())
+        and Cast.eligible(r:get(s, 'patchheal'), r:get(s, 'nextid'))
         and (num(TLO.Spawn('id ' .. text(r:read(s, 'nextid'))).PctHPs()) <= num(
             r:read(s, 'patchhealpoint')
         ))
@@ -1100,6 +1102,7 @@ function M.healxt(r, ...)
     then
         if
             on(TLO.Me.SpellReady(text(r:read(s, 'patchheal2')))())
+            and Cast.eligible(r:get(s, 'patchheal2'), r:get(s, 'worsthurtid'))
             and (num(TLO.Me.XTarget(text(r:read(s, 'worsthurtname'))).PctHPs()) <= num(
                 r:read(s, 'patchheal2point')
             ))
@@ -1120,6 +1123,7 @@ function M.healxt(r, ...)
             r:call('aanow', '7689', text(r:read(s, 'worsthurtid')))
         elseif
             on(TLO.Me.SpellReady(text(r:read(s, 'patchheal')))())
+            and Cast.eligible(r:get(s, 'patchheal'), r:get(s, 'worsthurtid'))
             and (num(TLO.Me.XTarget(text(r:read(s, 'worsthurtname'))).PctHPs()) <= num(
                 r:read(s, 'patchhealpoint')
             ))

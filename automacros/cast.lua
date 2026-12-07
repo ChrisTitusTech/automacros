@@ -7,6 +7,30 @@ local TLO = tlo.TLO
 local num = tlo.number
 local M = {}
 
+-- All ranks in the Eleventh-Hour line require a living target at <=45% HP.
+-- The 25% tooltip threshold grants the full heal; it is not a cast limit.
+local restrictedHeals = {}
+for _, entry in ipairs(require('automacros.ability_catalog_data').clr.patchheal2) do
+    restrictedHeals[entry[1]:lower()] = true
+end
+function M.eligible(spell, id)
+    local base = tostring(spell):lower():gsub(' rk%. i[iv]*$', '')
+    if not restrictedHeals[base] then
+        return true
+    end
+    id = tonumber(id) or 0
+    if id <= 0 then
+        return false
+    end
+    local hp
+    if id == num(TLO.Me.ID()) then
+        hp = tonumber(TLO.Me.PctHPs())
+    elseif num(TLO.Spawn('id ' .. id).ID()) == id then
+        hp = tonumber(TLO.Spawn('id ' .. id).PctHPs())
+    end
+    return hp ~= nil and hp > 0 and hp <= 45
+end
+
 local outcomes = {
     { 'CAST_FIZZLE', 'Your #*#spell fizzles#*#' },
     { 'CAST_INTERRUPTED', 'Your #*#spell is interrupted#*#' },
@@ -115,7 +139,7 @@ local function performCast(r, spell, command, ready, targetId, cooldown)
     mq.doevents()
     -- Pausing movement and draining events can take time after the caller's
     -- ready check. A gem already recovering cannot confirm this request.
-    if not ready() then
+    if not ready() or not M.eligible(spell, targetId) then
         return 'CAST_NOTREADY'
     end
     if targetId > 0 and num(TLO.Target.ID()) ~= targetId then
@@ -208,7 +232,11 @@ end
 -- Cast a memorized, ready spell on the current target and wait for it.
 function M.cast(r, spell)
     local gem = num(TLO.Me.Gem(spell)())
-    if gem <= 0 or TLO.Me.SpellReady(spell)() ~= true then
+    if
+        gem <= 0
+        or TLO.Me.SpellReady(spell)() ~= true
+        or not M.eligible(spell, num(TLO.Target.ID()))
+    then
         return 'CAST_NOTREADY'
     end
     return perform(r, spell, '/cast ' .. gem, function()

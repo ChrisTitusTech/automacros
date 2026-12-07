@@ -331,6 +331,7 @@ function M.lockedHeal(r)
             and num(TLO.Me.Gem(spell)()) > 0
             and read(TLO.Me.SpellReady(spell)()) == 'TRUE'
             and num(TLO.Me.CurrentMana()) >= num(TLO.Spell(spell).Mana())
+            and Cast.eligible(spell, target)
         then
             attempted[spell] = true
             local id = key == 'groupfastheal' and num(TLO.Me.ID()) or target
@@ -666,6 +667,7 @@ function M.monitorWait(r, canPreempt)
                 and num(TLO.Me.Gem(spell)()) > 0
                 and read(TLO.Me.GemTimer(spell).Raw()) == '0'
                 and num(TLO.Me.CurrentMana()) >= num(TLO.Spell(spell).Mana())
+                and Cast.eligible(spell, id)
             then
                 emergency = true
                 break
@@ -805,6 +807,7 @@ function M.priorityPullerHeal(r, s)
             and read(TLO.Me.SpellReady(spell)()) == 'TRUE'
             and range(TLO.Spell(spell))
             and num(TLO.Me.CurrentMana()) >= num(TLO.Spell(spell).Mana())
+            and Cast.eligible(spell, chosen.id)
         then
             r:log(
                 'Priority puller heal id=' .. chosen.id .. ' hp=' .. chosen.hp .. ' spell=' .. spell
@@ -1106,6 +1109,7 @@ function M.priorityHeal(r, s)
             and num(TLO.Me.Gem(spell)()) > 0
             and read(TLO.Me.SpellReady(spell)()) == 'TRUE'
             and num(TLO.Me.CurrentMana()) >= num(TLO.Spell(spell).Mana())
+            and Cast.eligible(spell, id)
         then
             attempted[spell] = true
             local busy, castStatus = castBusy(r)
@@ -1181,6 +1185,7 @@ function M.priorityHeal(r, s)
                 and timer > 0
                 and timer <= 1800
                 and num(TLO.Me.CurrentMana()) >= num(TLO.Spell(spell).Mana())
+                and Cast.eligible(spell, id)
             then
                 recovering = true
                 local now = mq.gettime()
