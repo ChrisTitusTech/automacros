@@ -12,6 +12,7 @@ local Cast = require('automacros.cast')
 local Coord = require('automacros.coordination')
 local Performance = require('automacros.performance')
 local Decision = require('automacros.decision')
+local Emotes = require('automacros.emotes')
 local TLO = tlo.TLO
 local R = {}
 R.__index = R
@@ -259,11 +260,18 @@ end
 function R:wait(t, predicate)
     Decision.clear(self)
     local ms = math.min(3600000, math.max(0, type(t) == 'number' and t or duration(t)))
-    if predicate then
-        mq.delay(ms, predicate)
-    else
-        mq.delay(ms)
-    end
+    local deadline = mq.gettime() + ms
+    repeat
+        Emotes.poll(self)
+        if predicate and predicate() then
+            return
+        end
+        local remaining = deadline - mq.gettime()
+        if remaining <= 0 then
+            return
+        end
+        mq.delay(math.min(20, remaining))
+    until false
 end
 function R:abilityReady(name)
     if self.warriorReady then
@@ -299,6 +307,9 @@ function R:waitCast(ms)
     end
     local deadline = mq.gettime() + ms
     while mq.gettime() < deadline do
+        if Emotes.poll(self) then
+            return 'CAST_INTERRUPTED'
+        end
         self:pumpCombatControls()
         local done = idle()
         if not done then
@@ -357,6 +368,9 @@ function R:call(name, ...)
     local key = name:lower()
     local started, casts
     local f = assert(self.funcs[key], 'Missing routine ' .. name)
+    if key == 'classmainloop' and Emotes.poll(self) then
+        return
+    end
     if key == 'classmainloop' then
         -- Character select, loading and zoning: game data is not usable.
         if TLO.MacroQuest.GameState() ~= 'INGAME' then
@@ -499,6 +513,7 @@ end
 function R:stop(reload)
     local anchor = reload and Camp.reloadAnchor(self)
     self.running = false
+    Emotes.clear(self, 'shutdown', false)
     if self.clericMelee then
         require('automacros.cleric_melee').shutdown(self)
     end
@@ -601,6 +616,9 @@ function R:dispatch(name, ...)
     if name == 'stop' then
         return self:stop()
     end
+    if name == 'emote' then
+        return Emotes.control(self, ...)
+    end
     if name == 'status' then
         print(
             '[AutoLua] '
@@ -615,7 +633,7 @@ function R:dispatch(name, ...)
         return
     end
     if name == 'help' then
-        local names = { 'stop', 'status', 'gui' }
+        local names = { 'stop', 'status', 'gui', 'emote' }
         for n in pairs(self.aliases) do
             names[#names + 1] = n
         end
@@ -698,6 +716,11 @@ function R:command(s, line)
     then
         error('Unsupported macro command: ' .. line)
     else
+        -- A routine may resume after yielding with an obsolete combat decision.
+        -- Hold every outgoing game action until the server resolves the emote.
+        if Emotes.poll(self) then
+            return
+        end
         local action = line:gsub('^/squelch%s+', '')
         if action:match('^/stick%s') then
             self.campStickOwned = not action:match('^/stick%s+off%s*$')
@@ -722,6 +745,7 @@ end
 
 function R:register()
     Bus.start(self)
+    Emotes.register(self)
     for i, event in ipairs(self.events) do
         local name, pattern = event[1], event[2]
         assert(

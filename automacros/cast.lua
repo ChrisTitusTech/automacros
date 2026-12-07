@@ -137,6 +137,9 @@ local function performCast(r, spell, command, ready, targetId, cooldown)
         return 'CAST_DISTRACTED'
     end
     mq.doevents()
+    if require('automacros.emotes').poll(r) then
+        return 'CAST_INTERRUPTED'
+    end
     -- Pausing movement and draining events can take time after the caller's
     -- ready check. A gem already recovering cannot confirm this request.
     if not ready() or not M.eligible(spell, targetId) then
@@ -165,6 +168,10 @@ local function performCast(r, spell, command, ready, targetId, cooldown)
     while mq.gettime() < deadline do
         mq.doevents()
         r:pumpCombatControls()
+        if require('automacros.emotes').poll(r) then
+            c.spell = nil
+            return 'CAST_INTERRUPTED'
+        end
         if c.outcome then
             break
         end

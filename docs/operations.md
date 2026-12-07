@@ -1373,3 +1373,33 @@ Only a successful cure starts the ten-second CureTimer. Failed attempts keep
 the request and retry after three seconds. Retargeting progresses across
 passes without waiting, and cures do not interrupt an active cast or bypass
 the healing-only lock. Reload only when safely idle after updating.
+
+## Mission emotes
+
+AutoLua handles the Icebound Avatar of War knee prompt on each character using
+MQ2Lua events. No MQ2Events or MQ2React installation is required. Only the
+character named in the prompt stops attacking, casting, twisting and moving,
+then ducks. The hold blocks subsequent AutoLua game actions, including actions
+from routines that resume after a wait. Other characters continue their normal
+healing, combat and warrior add-threat pickup.
+
+The character remains ducked until the Avatar's acceptance emote. There is no
+fixed stand timer. An unresolved prompt warns after 20 seconds and stays held.
+A punishment for this character marks the attempt failed and keeps the hold,
+even if a later acceptance message applies to others. Death, zoning or shutdown
+clears the hold. Use `/autolua emote status` to inspect the hold or
+`/autolua emote release` to override it manually. The latter stands the character
+and lets ordinary decisions resume; use it only when the mechanic has ended.
+
+Verified prompt/result patterns live in `automacros/emotes.lua`. Future mission
+mechanics need explicit handlers and regression coverage; arbitrary chat text
+never becomes a command. This handles the knee mechanic, not the entire mission
+or spectator crowd control. Validate add threat and bard control separately.
+
+Use **Reload AutoLua** in the GUI on all affected characters while safely
+idle after updating. This preserves the current camp anchor.
+
+Acceptance on the next knee prompt: the named character's AutoLua log records
+`Mission emote begin`, attacks stop, and the character stays ducked until
+`Mission emote end ... result=success`. A `FAILED` or unresolved warning is not
+success and requires investigation before another attempt.
