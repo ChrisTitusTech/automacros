@@ -1391,9 +1391,11 @@ clears the hold. Use `/autolua emote status` to inspect the hold or
 `/autolua emote release` to override it manually. The latter stands the character
 and lets ordinary decisions resume; use it only when the mechanic has ended.
 
-Verified prompt/result patterns live in `automacros/emotes.lua`. Future mission
-mechanics need explicit handlers and regression coverage; arbitrary chat text
-never becomes a command. This handles the knee mechanic, not the entire mission
+Verified prompt/result patterns live in `automacros/emote_rules.lua`; reusable
+actions live in `automacros/emote_actions.lua`. The shared lifecycle in
+`automacros/emotes.lua` supports custom actions. Future mission mechanics need
+explicit handlers and regression coverage; arbitrary chat text never becomes
+a command. This handles the knee mechanic, not the entire mission
 or spectator crowd control. Validate add threat and bard control separately.
 
 Use **Reload AutoLua** in the GUI on all affected characters while safely
@@ -1403,3 +1405,60 @@ Acceptance on the next knee prompt: the named character's AutoLua log records
 `Mission emote begin`, attacks stop, and the character stays ducked until
 `Mission emote end ... result=success`. A `FAILED` or unresolved warning is not
 success and requires investigation before another attempt.
+
+### Adding an emote with a custom action
+
+Add a rule to `automacros/emote_rules.lua` with a unique alphanumeric/underscore
+`id`, a MacroQuest `prompt` pattern and an `action` table. Optional `success`
+and `failure` patterns resolve the active rule. The first prompt capture is the
+character name by default. Override `applies(r, line, ...)`,
+`successMatches(r, line, ...)` or `failureMatches(r, line, ...)` for other formats
+or zone restrictions. Success defaults to a shared acknowledgement; failure
+defaults to the named character. Scope encounter-specific rules to their zone
+when the same text can occur elsewhere.
+
+Action hooks are `begin(r, state, line)`, `tick(r, state)`,
+`failure(r, state, line, ...)` and `finish(r, state, reason)`. Each is optional.
+`state.captures` contains prompt captures; other state fields belong to that
+invocation. Keep hooks brief and use ticks rather than blocking waits. Store
+scalar values between ticks and reacquire TLO chains each pass.
+Use `state:command(command)` for trusted action commands through the gameplay
+lock. That command capability expires when the action ends. Validate numeric
+captures before using them in coordinates; never execute captured command text.
+
+The engine stops ordinary combat, casting and movement before `begin`. During
+the hold, the action owns movement and any other required behavior; normal
+AutoLua commands remain blocked. `tick` runs every 100ms by default
+(`intervalMs` may override, minimum 20ms). `warnAfterMs` controls the initial
+warning, not an automatic timeout. `state:complete()` explicitly finishes an
+action after a verified local condition, such as arriving at its destination;
+otherwise wait for the success event. The duck action deliberately waits for
+the server's acknowledgement.
+
+For example, a future mission can provide a movement action with these hooks
+(the example is not registered and the coordinates must be replaced):
+
+```lua
+action = {
+    begin = function(r, state)
+        state:command('/nav locyxz 10 20 30')
+    end,
+    tick = function(r, state)
+        -- Read fresh position values through automacros.tlo, and call
+        -- state:complete() only after confirming arrival if no success emote
+        -- exists. Otherwise keep ownership until the server acknowledges.
+    end,
+    finish = function(r, state, reason)
+        state:command('/nav stop')
+    end,
+},
+```
+
+`finish` also runs for manual release, death/zone reset and shutdown; cleanup
+must respect the reason (for example, do not stand a dead character). Action
+errors hold control and mark failure instead of ending AutoLua. Failed success
+cleanup also keeps control until recovery. A manual release overrides the hold
+even if cleanup fails; check movement manually in that case. Simultaneous
+mechanics are serialized: the active action keeps ownership, duplicate prompts
+are ignored, and conflicting rules are logged rather than taking over. Add
+regression coverage for each new mechanic and verify its live server response.

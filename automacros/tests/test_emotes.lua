@@ -84,6 +84,138 @@ return function(_, mock, eq)
     r:command({}, '/attack on')
     eq(count('/attack on', before), 0, 'routine cannot resume attacking after wait')
     mq.doevents = doevents
+    Emotes.clear(r, 'manual release')
+
+    -- Independently defined movement actions use the same lifecycle and lock,
+    -- without duck-specific behavior or changes to the shared engine.
+    local begins, ticks, finishes = 0, 0, {}
+    local move = {
+        id = 'test_move',
+        prompt = 'Move #1#!',
+        success = 'Arrived #1#!',
+        successMatches = function(runtime, _, who)
+            return who == runtime.character
+        end,
+        failure = 'Move failed #1#!',
+        action = {
+            begin = function(_, state)
+                begins = begins + 1
+                state.destination = { y = 10, x = 20, z = 30 }
+                state:command('/nav locyxz 10 20 30')
+            end,
+            tick = function(_, state)
+                ticks = ticks + 1
+                assert(state.destination.y == 10, 'action state persists between ticks')
+            end,
+            finish = function(_, state, reason)
+                finishes[#finishes + 1] = reason
+                state:command('/nav stop')
+            end,
+        },
+    }
+    local other = { id = 'other', prompt = 'Other #1#!', action = {} }
+    local custom = R.new({}, {}, 'Mildgyth')
+    custom.log = function() end
+    Emotes.register(custom, { move, other })
+    local function customFire(id, kind, who)
+        mock.events['autolua_emote_' .. id .. '_' .. kind].cb('', who)
+    end
+    before = #mock.commands
+    customFire('test_move', 'prompt', 'Mildgyth')
+    local state = custom.emote
+    eq(begins, 1, 'custom begin runs once')
+    eq(count('/nav locyxz 10 20 30', before), 1, 'owning action can move through lock')
+    eq(count('/keypress DUCK', before), 0, 'custom movement does not duck')
+    customFire('test_move', 'prompt', 'Mildgyth')
+    customFire('other', 'prompt', 'Mildgyth')
+    eq(begins, 1, 'duplicates and overlapping rules cannot restart or take ownership')
+    eq(custom.emote, state, 'overlapping prompt preserves active action')
+    custom:command({}, '/nav locyxz 99 99 99')
+    eq(count('/nav locyxz 99 99 99', before), 0, 'normal movement stays locked')
+    mock.time = mock.time + 100
+    Emotes.tick(custom)
+    assert(ticks >= 2, 'custom tick runs across pulses')
+    customFire('test_move', 'success', 'Dantea')
+    eq(custom.emote, state, 'custom success matcher rejects another character')
+    customFire('test_move', 'success', 'Mildgyth')
+    eq(custom.emote, nil, 'custom success releases ownership')
+    eq(finishes[1], 'success', 'custom cleanup receives resolution reason')
+    before = #mock.commands
+    state:command('/nav locyxz 10 20 30')
+    eq(#mock.commands, before, 'completed action cannot issue late commands')
+    customFire('test_move', 'prompt', 'Mildgyth')
+    mock.values['Zone.ID'] = '114'
+    Emotes.tick(custom)
+    eq(finishes[2], 'death or zone change', 'reset cleans custom movement too')
+    mock.values['Zone.ID'] = '113'
+
+    local broken = {
+        id = 'broken',
+        prompt = 'Broken #1#!',
+        action = {
+            begin = function()
+                error('synthetic action failure')
+            end,
+            tick = function()
+                error('tick must not run after action error')
+            end,
+        },
+    }
+    local failed = R.new({}, {}, 'Mildgyth')
+    failed.log = function() end
+    Emotes.register(failed, { broken })
+    mock.events.autolua_emote_broken_prompt.cb('', 'Mildgyth')
+    assert(failed.emote.failed and failed.emote.actionError, 'custom error is contained and held')
+    failed:dispatch('emote', 'release')
+    eq(failed.emote, nil, 'custom errors allow manual recovery')
+
+    -- Actions without a server success line can explicitly finish after a
+    -- verified local condition (for example reaching the destination).
+    local arrived = {
+        id = 'arrived',
+        prompt = 'Go #1#!',
+        action = {
+            tick = function(_, active)
+                active:complete()
+            end,
+        },
+    }
+    local localResult = R.new({}, {}, 'Mildgyth')
+    localResult.log = function() end
+    Emotes.register(localResult, { arrived })
+    mock.events.autolua_emote_arrived_prompt.cb('', 'Mildgyth')
+    eq(localResult.emote, nil, 'custom action can explicitly complete on arrival')
+
+    local cleanup = {
+        id = 'cleanup',
+        prompt = 'Go #1#!',
+        success = 'Done!',
+        action = {
+            finish = function()
+                error('synthetic cleanup failure')
+            end,
+        },
+    }
+    Emotes.register(localResult, { cleanup })
+    mock.events.autolua_emote_cleanup_prompt.cb('', 'Mildgyth')
+    mock.events.autolua_emote_cleanup_success.cb('Done!')
+    assert(localResult.emote and localResult.emote.failed, 'cleanup failure cannot report success')
+    localResult:dispatch('emote', 'release')
+    eq(localResult.emote, nil, 'manual override releases even a broken cleanup')
+
+    -- Sustain the duck action if a movement plugin restarts while held.
+    before = #mock.commands
+    mock.values['Me.Ducking'] = 'TRUE'
+    mock.values['Navigation.Active'] = 'TRUE'
+    local duck = R.new({}, {}, 'Mildgyth')
+    duck.log = function() end
+    Emotes.register(duck)
+    mock.events[prefix .. 'prompt'].cb('', 'Mildgyth')
+    eq(count('/keypress DUCK', before), 0, 'an already ducked prompt never stands')
+    mock.time = mock.time + 100
+    before = #mock.commands
+    Emotes.tick(duck)
+    eq(count('/nav stop', before), 1, 'duck action cancels restarted navigation')
     mock.values, mock.time, mock.events = saved, time, events
     print(
         'PASS mission emote identity, sustained duck, action lock, result matching and wait preemption'

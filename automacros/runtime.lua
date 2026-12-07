@@ -513,7 +513,7 @@ end
 function R:stop(reload)
     local anchor = reload and Camp.reloadAnchor(self)
     self.running = false
-    Emotes.clear(self, 'shutdown', false)
+    Emotes.clear(self, 'shutdown')
     if self.clericMelee then
         require('automacros.cleric_melee').shutdown(self)
     end
