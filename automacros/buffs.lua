@@ -3,6 +3,7 @@ local mq = require('mq')
 local tlo = require('automacros.tlo')
 local TLO = tlo.TLO
 local read, num = tlo.str, tlo.number
+local Auras = require('automacros.cleric_auras')
 local M = {}
 local function present(s)
     return type(s) == 'string' and s ~= '' and s ~= 'NULL'
@@ -49,6 +50,10 @@ end
 function M.needed(spell, id)
     if not present(spell) or not id or id <= 0 then
         return false
+    end
+    local auraNeeded, auraReason = Auras.needed(spell, id)
+    if auraNeeded ~= nil then
+        return auraNeeded, auraReason
     end
     local self = id == num(TLO.Me.ID())
     if not self and (num(TLO.Target.ID()) ~= id or read(TLO.Target.BuffsPopulated()) ~= 'TRUE') then

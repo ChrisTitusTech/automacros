@@ -1299,6 +1299,12 @@ in the tooltip controls the full-heal amount, not cast eligibility. AutoLua
 rechecks HP immediately before casting and selects another ready heal when
 the target is above the limit, even if configured patch-heal points are higher.
 
+Cleric aura upkeep checks the actual aura slots, including display names such
+as Reverent Aura. While idle, it removes a known older aura only when replacing
+it with a learned upgrade from the same family, then confirms the slot is free
+on a later pass before casting. Unrelated auras are retained. Failed removals
+and unconfirmed aura creation retry no more than once per minute.
+
 ## Cleric upkeep scheduling
 
 Group-buff inspection checks one recipient at a time across main-loop passes.

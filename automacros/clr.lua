@@ -12,6 +12,7 @@ local Melee = require('automacros.cleric_melee')
 local mq = require('mq')
 local Performance = require('automacros.performance')
 local Cures = require('automacros.cleric_cures')
+local Auras = require('automacros.cleric_auras')
 local M = {}
 M.events = {}
 M.binds = {}
@@ -1951,27 +1952,12 @@ function M.buffcheck(r, ...)
     then
         r:call('divineusage')
     elseif
-        (
-            on(TLO.Bool(text(r:read(s, 'aurabuff1')))())
-            and (not on(TLO.Me.Casting.ID()))
-            and not on(TLO.Me.Aura(1).Name.Find(text(r:read(s, 'cleanaura1')))())
-            and not on(TLO.Me.Aura(2).Name.Find(text(r:read(s, 'cleanaura1')))())
-            and on(TLO.Me.Book(text(r:read(s, 'aurabuff1')))())
-            and num(TLO.Me.CurrentMana()) > num(TLO.Spell(text(r:read(s, 'aurabuff1'))).Mana())
-        ) and needSelf('aurabuff1')
+        not Cast.busy()
+        and not Melee.inCombat(r)
+        and not on(TLO.Me.Moving())
+        and not on(TLO.Me.Invis())
     then
-        r:call('buffqueue', text(r:read(s, 'aurabuff1')), str(TLO.Me.ID()))
-    elseif
-        (
-            on(TLO.Bool(text(r:read(s, 'aurabuff2')))())
-            and (not on(TLO.Me.Casting.ID()))
-            and not on(TLO.Me.Aura(1).Name.Find(text(r:read(s, 'cleanaura2')))())
-            and not on(TLO.Me.Aura(2).Name.Find(text(r:read(s, 'cleanaura2')))())
-            and on(TLO.Me.Book(text(r:read(s, 'aurabuff2')))())
-            and num(TLO.Me.CurrentMana()) > num(TLO.Spell(text(r:read(s, 'aurabuff2'))).Mana())
-        ) and needSelf('aurabuff2')
-    then
-        r:call('buffqueue', text(r:read(s, 'aurabuff2')), str(TLO.Me.ID()))
+        Auras.maintain(r)
     end
     do
         return nil
