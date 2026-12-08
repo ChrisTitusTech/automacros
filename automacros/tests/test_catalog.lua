@@ -87,6 +87,54 @@ return function(setup, mock, eq)
         'PASS current-client rank selection, lower-level fallbacks and unlearned discipline rejection'
     )
 
+    learn('Book', 'Hammer of Eminence')
+    eq(
+        Catalog.choose('clr', 'ref_HammerPet', 130, lookup('Book')),
+        nil,
+        'summoned weapon item is not a summoned pet'
+    )
+    eq(
+        Catalog.choose('clr', 'ref_HammerItem', 130, lookup('Book')),
+        'Hammer of Eminence',
+        'summoned weapon remains available in its own family'
+    )
+    learn('Book', 'Purge Corruption')
+    eq(
+        Catalog.choose('clr', 'ref_CureCorrupt', 130, lookup('Book')),
+        nil,
+        'group corruption cure is not classified as single target'
+    )
+    eq(
+        Catalog.choose('clr', 'ref_GroupCureCorrupt', 130, lookup('Book')),
+        'Purge Corruption',
+        'older group cure remains a fallback for the mastery upgrade'
+    )
+    learn('Book', 'Symbol of Sharosh Rk. II')
+    learn('Book', 'Unity of Helmsbane')
+    eq(
+        Catalog.choose('clr', 'SymbolBuff', 130, lookup('Book')),
+        'Symbol of Sharosh Rk. II',
+        'newer underlying symbol is available without the combined spell'
+    )
+    learn('Book', 'Unity of Sharosh')
+    eq(
+        Catalog.choose('clr', 'SymbolBuff', 130, lookup('Book')),
+        'Unity of Sharosh',
+        'combined spell retains priority within the same era'
+    )
+    learn('Book', 'Aegolism XV')
+    eq(
+        Catalog.choose('clr', 'HPBuff', 130, lookup('Book')),
+        'Aegolism XV',
+        'underlying HP buff is available without the combined spell'
+    )
+    learn('Book', "Fufil's Curtailing Chant")
+    eq(
+        Catalog.choose('brd', 'ref_FireDotSong', 130, lookup('Book')),
+        nil,
+        'magic chant is not classified as fire'
+    )
+
     local vars = { BringYourOwnSpells = 0, usedruid = 0, DivineBuffOn = 0, usepromheals = 1 }
     local commands = {}
     local r = {

@@ -92,7 +92,8 @@ Passed the full `make check` gate with MQ2MELEE_SOURCE pointing to the local
 MQ2Melee.cpp, including the Lua suite, formatter and Python checks. Regression
 coverage exercises compact Bard rank names, level-gated Warrior upgrades,
 Monk lower-level discovery, and exclusion of pulling lulls from damage pets.
-Client validation confirms 1,471 curated entries and 2,503 AA name candidates.
+Initial client validation confirmed 1,471 curated entries and 2,503 AA name candidates.
+The family-placement follow-up below increases the curated count to 1,492.
 
 The inventory identity comparison is exhaustive. This is not a live casting
 test of every spell or a claim that every utility spell belongs in a combat
@@ -100,7 +101,93 @@ rotation. Underlying cleric single buffs versus combined buffs, entirely new
 utility rotations, triggered effects and mercenary-only actions were not
 enabled indiscriminately.
 
-The live Lua path resolves to this checkout. Reload was deferred because the
-available player-state snapshot was stale, so safe idle could not be proven.
-Use Reload AutoLua when safely idle; existing instances retain their loaded
-code until then. No push or pull request was requested or performed.
+The user confirmed characters are not loaded. This is an offline verification;
+no character access, casting or reload is required. No push or pull request was
+requested or performed.
+
+## Complete family-placement follow-up
+
+Rechecked every curated entry against the installed client and the complete
+online class tables, including class membership, exact name and required level.
+Reviewed family targets/effects and runtime consumers. The inventory contains
+all 4,729 source rows across the four supported classes.
+
+| Class | Inventory rows | Curated families | Curated family entries |
+| --- | ---: | ---: | ---: |
+| Warrior | 561 | 31 | 171 |
+| Bard | 1,372 | 49 | 433 |
+| Cleric | 2,258 | 58 | 697 |
+| Monk | 538 | 38 | 191 |
+| Total | 4,729 | 176 | 1,492 |
+
+The [complete family roster](spell-family-audit-2026-12-08.tsv) records each
+entry's class, priority, level, target and source ID. The inventory comparison
+now includes each row's family memberships. A `reference_inventory_only` row
+is retained in the correct class inventory but is not assigned to a curated
+combat role. There are 1,435 such rows, including utility, mercenary and
+triggered-effect records; complete inventory coverage does not mean every row
+should be cast automatically.
+
+Additional corrections from this review:
+
+- Moved Hammer of Eminence out of Cleric hammer pets. It summons a weapon
+  item, not a creature. Its complete item-hammer progression now has a separate
+  reference family; the actual pet progression retains Unrelenting Hammer of
+  Zeal and its predecessors.
+- Split the existing mixed corruption-cure list by recipient. Group cures
+  now join Mastery: Purge Corruption; the single-target family contains only
+  single-target cures. The first report's implication that the old list was
+  entirely single-target was incorrect.
+- Added underlying single-target HP and Symbol buffs as learned fallbacks.
+  A same-era combined spell remains preferred when learned.
+- Removed magic/chromatic fallback chants from the four elemental Bard DoT
+  families. Magic chants and Ancient: Chaos Chant now have their own families.
+  EQResource confirms [Magic for Fufil's chant](https://spells.eqresource.com/spells.php?id=707)
+  and [Lowest resist for Ancient: Chaos Chant](https://spells.eqresource.com/spells.php?id=4971).
+- Completed the two secondary Cleric Renewal reference progressions.
+- Consolidated all 30 Monk runtime discipline lists onto the verified catalog.
+  The pre-change runtime lists were checked for exact equality with their
+  catalog counterparts before removing the duplicate definitions. Future
+  upgrades now have one source of truth.
+
+Full offline checks pass again. Client validation confirms all 1,492 entries
+have a valid class/name/level combination. Duplicate names within a family
+now fail validation. Regression checks cover item versus pet selection,
+single versus group cures, combined-buff fallback preference and elemental
+versus magic DoT classification.
+
+## Supporting conclusion: when Firecrawl is worth using
+
+**Use Firecrawl for this audit because it gave us reliable access to the
+requested primary spell database when the ordinary retrieval route failed.**
+That enabled independent source agreement instead of relying on Raidloot alone.
+
+The follow-up repeated both methods against the exact same Cleric search URL:
+`https://spells.eqresource.com/spellsearch.php?class=clr&level=1&range=130&classuse=true&source=live`.
+Ordinary Python urllib retrieval returned HTTP 403, a 17-byte response and no
+spell rows. Firecrawl with `maxAge: 0` returned HTTP 200 and all 2,258 Cleric
+rows; its metadata reported the basic proxy and one credit consumed.
+This is a direct source-access comparison, not a comparison of different URLs.
+
+Firecrawl also returned readable level sections and spell tables, from which
+we could extract primary spell IDs while excluding triggered-effect links.
+Reading the actual form exposed the required short class names. Together,
+these capabilities reduced the retrieval and parsing work needed for a second
+source check. The second-source review exposed mistaken suggestions and
+confirmed recipient/effect distinctions that spell names alone cannot establish.
+
+**The demonstrated benefit is access and corroboration, not inherently better
+spell knowledge.** Ordinary retrieval already recovered all 4,729 inventory
+rows from Raidloot. Firecrawl found zero additional inventory spells, and the
+three item-benefit omissions show that successful retrieval still requires
+coverage checks. A second careful review could also correct reasoning errors
+without Firecrawl if it could access the same evidence. We did not measure a
+speed or overall-cost advantage, and sequential passes are not a controlled
+test of agent accuracy.
+
+For future audits, ordinary retrieval is sufficient for accessible, complete
+tables. Firecrawl is justified when source access fails, when we need to verify
+against EQResource directly, or when structured page extraction saves enough
+maintenance effort to justify its credits. In this run, the 403-to-200 result
+and agreement across thousands of spell rows provide concrete support for
+using it as the verification path.

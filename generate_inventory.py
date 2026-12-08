@@ -54,15 +54,24 @@ def main():
         for cls, records in rows.items()
     }
     current = None
+    family = None
+    family_names = set()
     count = 0
     for line in (LUA_ROOT / "ability_catalog_data.lua").read_text().splitlines():
         match = re.fullmatch(r"    (war|clr|mnk|brd)=\{", line)
         if match:
             current = match.group(1).upper()
+        match = re.match(r"        (\w+)=", line)
+        if match:
+            family = match.group(1)
+            family_names = set()
         for name, level in re.findall(r'\{("(?:[^"\\]|\\.)*"),(\d+)\}', line):
             entry = (json.loads(name).casefold(), int(level))
             if entry not in known[current]:
                 raise SystemExit(f"Unknown/mismatched curated rank: {current} {entry}")
+            if entry[0] in family_names:
+                raise SystemExit(f"Duplicate spell in family: {current} {family} {entry[0]}")
+            family_names.add(entry[0])
             count += 1
     print(", ".join(f"{cls} {len(records)} spell rows" for cls, records in rows.items()))
     print(f"{count} curated family entries and {len(names)} AA name candidates verified")
