@@ -9,7 +9,7 @@ local function present(n)
     return n and n ~= '' and n ~= 'NULL'
 end
 local function base(n)
-    return tostring(n):gsub(' Rk%. I+$', '')
+    return tostring(n):gsub(' Rk%.%s*I+$', '')
 end
 local pairsWith = {
     remedyheal2 = 'remedyheal1',
@@ -108,7 +108,14 @@ function M.choose(cls, key, level, lookup, exclude, gemOnly, disabled)
     for _, row in ipairs(family) do
         local name, required = row[1], row[2]
         if required <= level and name ~= exclude then
-            for _, rank in ipairs({ name .. ' Rk. III', name .. ' Rk. II', name }) do
+            -- Some SoD bard ranks are literally named Rk.II/Rk.III.
+            for _, rank in ipairs({
+                name .. ' Rk. III',
+                name .. ' Rk.III',
+                name .. ' Rk. II',
+                name .. ' Rk.II',
+                name,
+            }) do
                 if
                     not (disabled and disabled[rank])
                     and lookup(rank) > 0

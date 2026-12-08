@@ -41,6 +41,8 @@ and restores suspended plugins.
   travel, quests, recovery, manual healing aliases and profile update procedures.
 - [Contributing](CONTRIBUTING.md): source layout, checks and maintenance rules.
 - [Cleric self-heal reference](CLERIC-SELFHEAL.md).
+- [Spell audit](docs/spell-audit-2026-12-08.md): regular and Firecrawl findings,
+  complete inventory comparison and catalog additions.
 
 Historical patches are available in Git history; they must not be replayed.
 

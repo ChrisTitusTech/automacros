@@ -49,7 +49,7 @@ def main():
             path.write_text(content)
     # Check the curated role families against real names and required levels.
     known = {
-        cls: {(re.sub(r" Rk\. I+$", "", name).casefold(), level)
+        cls: {(re.sub(r" Rk\.\s*I+$", "", name).casefold(), level)
               for level, _, name in records}
         for cls, records in rows.items()
     }

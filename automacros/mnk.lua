@@ -1505,7 +1505,7 @@ local discFamilies = {
         'Six-Step Pattern',
         'Whorl of Fists',
         'Wheel of Fists',
-        'Clawstriker Flurry',
+        "Clawstriker's Flurry",
         'Leopard Claw',
     },
     phantom = {
@@ -1581,6 +1581,8 @@ local discFamilies = {
         "Eagle's Poise",
         "Tiger's Poise",
         "Dragon's Balance",
+        "Eagle's Balance",
+        "Tiger's Balance",
     },
 }
 local aaNames = {

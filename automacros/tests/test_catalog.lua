@@ -39,6 +39,38 @@ return function(setup, mock, eq)
         'Field Armorer X Rk. II',
         'level-130 field buff'
     )
+    learn('CombatAbility', 'Finish the Fight Rk. III')
+    learn('CombatAbility', 'End of the Line')
+    eq(
+        Catalog.choose('war', 'absorball', 121, lookup('CombatAbility')),
+        'Finish the Fight Rk. III',
+        'new absorb discipline waits for required level'
+    )
+    eq(
+        Catalog.choose('war', 'absorball', 122, lookup('CombatAbility')),
+        'End of the Line',
+        'learned new era supersedes old rank III'
+    )
+    learn('Book', 'Aria of the Poet Rk.II')
+    learn('Book', 'Aria of the Poet Rk.III')
+    learn('Book', 'Aria of the Artist Rk. III')
+    eq(
+        Catalog.choose('brd', 'song3', 81, lookup('Book')),
+        'Aria of the Poet Rk.III',
+        'literal compact SoD rank names retain rank priority'
+    )
+    values['Me.Book[Aria of the Poet Rk.III]'] = '0'
+    eq(
+        Catalog.choose('brd', 'song3', 81, lookup('Book')),
+        'Aria of the Poet Rk.II',
+        'compact rank II beats older expansion rank III'
+    )
+    learn('CombatAbility', 'Phantom Wind XVIII Rk. III')
+    eq(
+        Catalog.choose('mnk', 'ref_Phantom', 130, lookup('CombatAbility')),
+        nil,
+        'pulling lull cannot be selected as a damage pet'
+    )
     learn('CombatAbility', 'Wheel of Fists XII Rk. II')
     eq(
         Catalog.choose('mnk', 'ref_Fists', 130, lookup('CombatAbility')),
@@ -280,6 +312,27 @@ return function(setup, mock, eq)
         monk.monk.abilities.disc.counterforce.name,
         'Counterstrike Discipline',
         'newly scribed defensive upgrade'
+    )
+    values['Me.CombatAbility[1].Name'] = "Clawstriker's Flurry Rk. III"
+    values['Me.CombatAbility[2].Name'] = "Tiger's Balance Rk. III"
+    values['Me.CombatAbility[3].Name'] = "Eagle's Balance"
+    values['Me.CombatAbility[4].Name'] = 'Contraforce Discipline Rk. II'
+    values['Me.CombatAbility[5].Name'] = 'NULL'
+    monk:call('setupspells')
+    eq(
+        monk.monk.abilities.disc.fists.name,
+        "Clawstriker's Flurry Rk. III",
+        'client apostrophe spelling discovers learned lower-level strike'
+    )
+    eq(
+        monk.monk.abilities.disc.balance.name,
+        "Eagle's Balance",
+        'newer balance base spell supersedes older rank III'
+    )
+    eq(
+        monk.monk.abilities.disc.counterforce.name,
+        'Contraforce Discipline Rk. II',
+        'intermediate counterforce upgrade is discovered'
     )
     print('PASS live-level monk intermediate defensive rank progression')
     print('PASS monk learned max-era combat, damage-pet and defensive discipline discovery')
