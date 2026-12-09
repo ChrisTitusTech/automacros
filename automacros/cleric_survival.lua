@@ -39,14 +39,20 @@ function M.activate(r, id, reason)
     end
     local spell = read(TLO.Me.AltAbility(id).Spell.Name())
     local castTime = tonumber(TLO.Me.AltAbility(id).Spell.CastTime.Raw())
-    if spell == 'NULL' or castTime ~= 0 or not Buffs.aaAllowed(id) then
+    if spell == 'NULL' or castTime ~= 0 then
+        return false
+    end
+    local allowed, blocked = Buffs.aaAllowed(id)
+    Buffs.logDecision(r, spell, num(TLO.Me.ID()), blocked)
+    if not allowed then
         return false
     end
     r.clericSurvivalRetry[id] = now + 15000
     local result = Cast.aa(r, id)
     local confirmed = result == 'CAST_SUCCESS' and not on(TLO.Me.AltAbilityReady(id)())
     now = mq.gettime()
-    r.clericSurvivalRetry[id] = now + (confirmed and 3000 or 15000)
+    r.clericSurvivalRetry[id] = now
+        + (result == 'CAST_TAKEHOLD' and 60000 or (confirmed and 3000 or 15000))
     -- Even an unconfirmed request gets only one attempt this pulse.
     -- Direct healing is still allowed when this function returns false.
     r.clericSurvivalNext = now + 1500

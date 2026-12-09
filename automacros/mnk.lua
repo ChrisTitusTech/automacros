@@ -48,6 +48,18 @@ function M.event_abilityreject(r, line)
 end
 
 M.events[#M.events + 1] = { 'abilityactivated', 'You activate #1#.' }
+M.events[#M.events + 1] = { 'abilitytakehold', 'Your #*#spell did not take hold#*#' }
+function M.event_abilitytakehold(r, line)
+    local p = r.monk and r.monk.abilityPending
+    local spell = tostring(line):match('^Your (.-) spell did not take hold')
+    if
+        p
+        and spell
+        and (spell == p.ability.name or spell == p.ability.spell or spell == p.ability.trigger)
+    then
+        p.takehold = tostring(line)
+    end
+end
 M.events[#M.events + 1] = { 'discended', 'Your discipline ends.' }
 function M.event_abilityactivated(r, line, name)
     name = tostring(line):match('^You activate (.+)%.$') or name
@@ -1643,6 +1655,12 @@ local function observeAbility(r, s, t)
         return
     end
     local a = p.ability
+    if p.takehold then
+        s.abilityPending = nil
+        s.abilityRetry[a.name] = t + 60000
+        r:log('Monk ability take-hold name=' .. a.name .. ' retry_ms=60000 message=' .. p.takehold)
+        return
+    end
     local evidence
     if p.activationObserved then
         evidence = 'client-activation'
@@ -1728,8 +1746,11 @@ local function useAbility(r, s, a, options)
         return false
     end
     if
-        options.buff
-        and (buffActive(a.spell) or buffActive(a.trigger) or not Buffs.selfStacks(a.spell))
+        (options.buff or options.slot)
+        and (
+            (options.buff and (buffActive(a.spell) or buffActive(a.trigger)))
+            or not Buffs.selfStacks(a.spell)
+        )
     then
         return false
     end
@@ -2398,7 +2419,7 @@ local function abilityTick(r, s, mode, hostile)
     end
     if burn and hp > 65 and (targetHP == 0 or targetHP > 20) then
         if
-            d('form')
+            d('form', buff)
             or (endu >= 70 and aa("Ton Po's Stance", buff))
             or d('heel', slot)
             or d('speed', slot)
@@ -2407,8 +2428,8 @@ local function abilityTick(r, s, mode, hostile)
             or aa('Spire of the Sensei', buff)
             or aa('Infusion of Thunder', buff)
             or d('stance')
-            or d('balance')
-            or d('technique')
+            or d('balance', buff)
+            or d('technique', buff)
             or (endu < 85 and aa("Swift Tails' Chant", buff))
         then
             return true

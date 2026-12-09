@@ -5,7 +5,7 @@ return function(setup, mock, eq)
     mock.values = {}
     local r = setup('clr')
     r.tankMonitor = nil
-    local issued, startAt, endAt, pauseTarget, cooldownAt, reject
+    local issued, startAt, endAt, pauseTarget, cooldownAt, reject, takehold
     r.command = function(_, _, line)
         mock.commands[#mock.commands + 1] = line
         if line == '/cast 2' then
@@ -36,6 +36,9 @@ return function(setup, mock, eq)
             if reject then
                 mock.events.autolua_cast_3.cb()
             end
+            if takehold then
+                mock.events.autolua_cast_4.cb(takehold)
+            end
         end
     end
     local function reset(castTime, start, finish)
@@ -43,6 +46,7 @@ return function(setup, mock, eq)
         pauseTarget = nil
         cooldownAt = nil
         reject = nil
+        takehold = nil
         mock.values = {
             ['Me.Class.ShortName'] = 'CLR',
             ['Me.Gem[Remedy]'] = '2',
@@ -76,6 +80,39 @@ return function(setup, mock, eq)
     reset('0')
     cooldownAt = 20
     eq(Cast.cast(r, 'Remedy'), 'CAST_SUCCESS', 'known instant spell can confirm from cooldown')
+    reset('0')
+    cooldownAt = 20
+    takehold = 'Your Secondary Proc spell did not take hold. (Blocked by Other Buff.)'
+    eq(
+        Cast.cast(r, 'Remedy'),
+        'CAST_SUCCESS',
+        'unrelated rejected proc does not fail the parent cast'
+    )
+    reset('0')
+    cooldownAt = 20
+    takehold = 'Your Remedy spell did not take hold. (Blocked by Stronger Buff.)'
+    eq(
+        Cast.cast(r, 'Remedy'),
+        'CAST_TAKEHOLD',
+        'matching rejection still overrides consumed cooldown'
+    )
+    assert(
+        table.concat(r.messages, '\n'):find('Blocked by Stronger Buff.', 1, true),
+        'exact server stacking blocker is logged'
+    )
+    reset('0')
+    cooldownAt = 20
+    mock.values['Spell[Remedy].NumEffects'] = '1'
+    mock.values['Spell[Remedy].Attrib[1]'] = '374'
+    mock.values['Spell[Remedy].Trigger[1].Name'] = 'Remedy Payload'
+    mock.values['Spell[Remedy Payload].Beneficial'] = 'TRUE'
+    mock.values['Spell[Remedy Payload].Duration.TotalSeconds'] = '60'
+    takehold = 'Your Remedy Payload spell did not take hold. (Blocked by Stronger Buff.)'
+    eq(
+        Cast.cast(r, 'Remedy'),
+        'CAST_TAKEHOLD',
+        'rejected persistent wrapper payload belongs to the cast'
+    )
     reset('600')
     cooldownAt = 20
     local before = mock.time

@@ -186,6 +186,17 @@ return function(setup, mock, eq)
     eq(Survival.activate(r, 38, 'legacy-group-path'), false, 'legacy path shares failure pacing')
     eq(#attempts, 1, 'legacy path cannot retry rejected AA in the same pulse')
 
+    r = fresh(65)
+    ready(38)
+    result, confirm = 'CAST_TAKEHOLD', false
+    eq(Survival.support(r), false, 'group stacking rejection releases direct healing')
+    mock.time = mock.time + 15001
+    eq(Survival.support(r), false, 'take-hold backoff outlasts ordinary failure pacing')
+    eq(#attempts, 1, 'same rejected group AA is not retried after fifteen seconds')
+    mock.time = mock.time + 44999
+    result, confirm = 'CAST_SUCCESS', true
+    eq(Survival.support(r), true, 'group AA is reevaluated after sixty seconds')
+
     -- Exercise the real class loop, not just the isolated policy functions.
     r = fresh()
     ready(396)

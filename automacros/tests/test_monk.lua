@@ -2000,6 +2000,36 @@ return function(setup, mock, eq)
     )
     readyDisc(speed, false)
     tick(monk)
+    local technique = 'Technique of the Celestial Fist'
+    local previousTechnique = monk.monk.abilities.disc.technique
+    local techniqueReady = true
+    monk.monk.abilities.disc.technique = {
+        kind = 'disc',
+        name = technique,
+        spell = technique,
+        cast = 0,
+        line = '/disc ' .. technique,
+        ready = function()
+            return techniqueReady
+        end,
+    }
+    value('Spell[' .. technique .. '].Stacks', 'FALSE')
+    before = #mock.commands
+    tick(monk, 600)
+    assert(
+        not commandsSince(before, '/disc ' .. technique),
+        'Poise conflict prevents Technique from consuming its cooldown'
+    )
+    value('Spell[' .. technique .. '].Stacks', 'TRUE')
+    before = #mock.commands
+    tick(monk, 600)
+    assert(
+        commandsSince(before, '/disc ' .. technique),
+        'Technique becomes eligible when conflict clears'
+    )
+    techniqueReady = false
+    tick(monk, 600)
+    monk.monk.abilities.disc.technique = previousTechnique
     value('Me.PctHPs', 20)
     readySkill('Mend', true)
     readyDisc(refuse, true)
@@ -2016,6 +2046,14 @@ return function(setup, mock, eq)
     readyDisc(refuse, false)
     value('Me.PctHPs', 55)
     readyDisc(earth, true)
+    value('Spell[' .. earth .. '].Stacks', 'FALSE')
+    before = #mock.commands
+    tick(monk)
+    assert(
+        not commandsSince(before, string.format('/disc %s', earth)),
+        'defensive discipline checks stacking before activation'
+    )
+    value('Spell[' .. earth .. '].Stacks', 'TRUE')
     before = #mock.commands
     tick(monk)
     assert(

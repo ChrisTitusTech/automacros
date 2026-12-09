@@ -537,6 +537,20 @@ the actual triggered effects of Unified cleric buffs. An unexpected
 The bard's sustained songs use a short refresh window for expiring buffs;
 direct heals, cures and damage remain independent of buff-stack checks.
 
+Persistent group AAs also check native cached buffs for living, in-range group
+members without retargeting or waiting for peer replies. Explicit conflicts
+defer the optional AA; unknown caches do not block healing. A server take-hold
+rejection backs off Cleric recovery AAs and Monk abilities for 60 seconds.
+Logs preserve the server message and blocking effect when available.
+
+Monk self-buffs, including Form, Balance/Poise and Technique, and defensive
+disciplines check stacking before activation. Activated abilities and their
+persistent triggered effects are distinguished from unrelated rejected procs,
+so a Fists of Fury proc blocked by Speed Focus does not falsely fail another
+requested ability. Such passive proc messages can still occur in the EQ log.
+Reload the Cleric and Monk when safely idle after this update; reload the Bard
+and Warrior as well to pick up the shared AA guard and cast diagnostics.
+
 ## Hard-encounter survival and recovery
 
 The warrior starts major mitigation on named or three-plus hostile encounters

@@ -44,6 +44,21 @@ local function effects(spell)
     return out
 end
 
+function M.isEffect(spell, name)
+    if not present(spell) or not present(name) then
+        return false
+    end
+    if spell == name then
+        return true
+    end
+    for _, effect in ipairs(effects(spell)) do
+        if effect == name then
+            return true
+        end
+    end
+    return false
+end
+
 -- A present exact component is already satisfied. At least one other
 -- component must be missing, and no missing component may be blocked.
 -- For remote recipients the selected target's buff cache must be populated.
@@ -114,6 +129,35 @@ function M.selfStacks(spell)
     end
     return true
 end
+
+-- Native cached-buff checks work without changing targets. Unknown remote
+-- caches are not evidence of a conflict; reject only an explicit FALSE.
+function M.groupStacks(spell)
+    if not M.selfStacks(spell) then
+        return false, spell .. ' stacks=FALSE recipient=self'
+    end
+    local me = num(TLO.Me.ID())
+    local payload = effects(spell)
+    local range = num(prefix(spell).AERange())
+    for i = 1, math.min(5, num(TLO.Group.Members())) do
+        local id = num(TLO.Group.Member(i).ID())
+        local hp = tonumber(TLO.Group.Member(i).PctHPs())
+        local distance = tonumber(TLO.Group.Member(i).Distance())
+        if
+            id > 0
+            and id ~= me
+            and hp ~= 0
+            and not (range > 0 and distance and distance > range)
+        then
+            for _, effect in ipairs(payload) do
+                if read(prefix(effect).StacksSpawn(id)()) == 'FALSE' then
+                    return false, effect .. ' stacks=FALSE recipient=' .. id
+                end
+            end
+        end
+    end
+    return true
+end
 function M.aaAllowed(id)
     local spell = read(TLO.Me.AltAbility(id).Spell.Name())
     -- Instant healing, utility and offensive AAs are not buff refreshes.
@@ -125,6 +169,10 @@ function M.aaAllowed(id)
         if #payload == 1 and payload[1] == spell then
             return true
         end
+    end
+    local target = read(prefix(spell).TargetType())
+    if target == 'Group v1' or target == 'Group v2' then
+        return M.groupStacks(spell)
     end
     return M.selfStacks(spell)
 end

@@ -186,6 +186,43 @@ return function(setup, mock, eq)
         'warrior skips conflicting persistent self buff'
     )
     eq(Buffs.selfStacks(field), false, 'monk and warrior buff gate rejects explicit nonstacking')
+
+    -- Group AA preflight uses every known group cache without retargeting.
+    local regen = 'Celestial Regeneration XXXIX'
+    mock.values = {
+        ['Me.ID'] = '1',
+        ['Target.ID'] = '900',
+        ['Group.Members'] = '2',
+        ['Group.Member[1].ID'] = '2',
+        ['Group.Member[2].ID'] = '3',
+        ['Me.AltAbility[38].Spell.Name'] = regen,
+        ['Spell[' .. regen .. '].Beneficial'] = 'TRUE',
+        ['Spell[' .. regen .. '].Duration.TotalSeconds'] = '60',
+        ['Spell[' .. regen .. '].TargetType'] = 'Group v2',
+        ['Spell[' .. regen .. '].Stacks'] = 'TRUE',
+        ['Spell[' .. regen .. '].StacksSpawn[2]'] = 'FALSE',
+    }
+    before = #mock.commands
+    eq(
+        Buffs.aaAllowed(38),
+        false,
+        'group HoT rejects a known member conflict even when caster stacks'
+    )
+    eq(mock.values['Target.ID'], '900', 'group preflight preserves the combat target')
+    eq(#mock.commands, before, 'group preflight sends no commands')
+    mock.values['Spell[' .. regen .. '].StacksSpawn[2]'] = 'TRUE'
+    eq(Buffs.aaAllowed(38), true, 'unknown other member cache does not prove a conflict')
+    mock.values['Spell[' .. regen .. '].StacksSpawn[3]'] = 'FALSE'
+    eq(Buffs.aaAllowed(38), false, 'all group members are checked')
+    mock.values['Group.Member[2].PctHPs'] = '0'
+    eq(Buffs.aaAllowed(38), true, 'dead member cannot block a group buff')
+    mock.values['Group.Member[2].PctHPs'] = '100'
+    mock.values['Group.Member[2].Distance'] = '250'
+    mock.values['Spell[' .. regen .. '].AERange'] = '100'
+    eq(Buffs.aaAllowed(38), true, 'out-of-range member cannot block a group buff')
+    mock.values['Spell[' .. regen .. '].Duration.TotalSeconds'] = '0'
+    mock.values['Group.Member[2].Distance'] = '10'
+    eq(Buffs.aaAllowed(38), true, 'instant group healing is not gated by buff stacking')
     mock.values = saved
     print(
         'PASS composite buff stacking, recipient validation, take-hold pacing, direct heals and bard/warrior/monk buff gates'

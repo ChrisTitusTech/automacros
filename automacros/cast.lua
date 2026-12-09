@@ -53,10 +53,22 @@ local function state(r)
         for i, o in ipairs(outcomes) do
             local result = o[1]
             assert(
-                mq.event('autolua_cast_' .. i, o[2], function()
+                mq.event('autolua_cast_' .. i, o[2], function(line)
+                    -- A secondary proc can fail while the requested spell
+                    -- succeeds. Attribute named take-hold messages exactly.
+                    if result == 'CAST_TAKEHOLD' and type(line) == 'string' then
+                        local rejected = line:match('^Your (.-) spell did not take hold')
+                        if
+                            rejected
+                            and not require('automacros.buffs').isEffect(r.casting.spell, rejected)
+                        then
+                            return
+                        end
+                    end
                     -- Keep the first outcome of the cast in progress.
                     if r.casting.spell and not r.casting.outcome then
                         r.casting.outcome = result
+                        r.casting.message = line
                     end
                 end),
                 'Unable to register cast event'
@@ -158,6 +170,7 @@ local function performCast(r, spell, command, ready, targetId, cooldown)
     local cooldownBefore = cooldown()
     c.spell = spell
     c.outcome = nil
+    c.message = nil
     r:command({}, command)
     -- Quick Time can make a heal instant even though MyCastTime remains
     -- positive. Its own cooldown confirms a cast missed between pulses.
@@ -184,6 +197,9 @@ local function performCast(r, spell, command, ready, targetId, cooldown)
     end
     if not started then
         local outcome = c.outcome or 'CAST_NOTREADY'
+        if outcome == 'CAST_TAKEHOLD' and c.message then
+            r:log('Cast take-hold spell=' .. spell .. ' message=' .. c.message)
+        end
         c.spell = nil
         return outcome
     end
@@ -192,6 +208,9 @@ local function performCast(r, spell, command, ready, targetId, cooldown)
     mq.delay(50)
     mq.doevents()
     local outcome = c.outcome
+    if outcome == 'CAST_TAKEHOLD' and c.message then
+        r:log('Cast take-hold spell=' .. spell .. ' message=' .. c.message)
+    end
     c.spell = nil
     if waitResult then
         return waitResult

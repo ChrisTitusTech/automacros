@@ -75,6 +75,44 @@ return function(setup, mock, eq)
     M.event_discended(monk)
     eq(s.observedDisc, nil, 'explicit discipline end releases observed slot')
 
+    s.abilityPending = { ability = a, requested = mock.time, deadline = mock.time + 2500 }
+    M.event_abilitytakehold(
+        monk,
+        'Your Fists of Fury IV spell did not take hold. (Blocked by Speed Focus Discipline.)'
+    )
+    eq(s.abilityPending.takehold, nil, 'secondary proc failure cannot reject another discipline')
+    M.event_abilityactivated(monk, 'You activate Test Burn.', 'Test Burn')
+    M.event_abilitytakehold(
+        monk,
+        'Your Test Burn spell did not take hold. (Blocked by Other Buff.)'
+    )
+    M.classmainloop(monk)
+    eq(s.abilityPending, nil, 'take-hold rejection releases the pending request')
+    eq(s.observedDisc, nil, 'activation message cannot confirm a rejected discipline')
+    eq(s.abilityRetry[a.name], mock.time + 60000, 'stacking failure has bounded backoff')
+
+    local rejectedAA = {
+        kind = 'aa',
+        name = "Zan Fi's Whistle",
+        spell = "Zan Fi's Whistle II",
+        cast = 0,
+        ready = function()
+            return false
+        end,
+    }
+    s.abilityPending = { ability = rejectedAA, requested = mock.time, deadline = mock.time + 1000 }
+    M.event_abilitytakehold(
+        monk,
+        "Your Zan Fi's Whistle II spell did not take hold. (Blocked by Other Buff.)"
+    )
+    M.classmainloop(monk)
+    eq(s.abilityPending, nil, 'ranked AA spell name identifies its parent ability')
+    eq(
+        s.abilityRetry[rejectedAA.name],
+        mock.time + 60000,
+        'rejected ranked AA gets backoff even when its cooldown is consumed'
+    )
+
     mock.values = {}
     local bard = setup('brd')
     local B = require('automacros.bard')
